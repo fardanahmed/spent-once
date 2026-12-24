@@ -7,11 +7,11 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem 1.5rem;
-  margin-bottom: clamp(1.5rem, 4vw, 3.5rem);
+  margin-bottom: clamp(1.5rem, 3vw, 2.5rem);
   padding-block: 0.875rem;
   font-size: 0.9375rem;
-  /* Lighter than the page and the full width, although the page has a margin. The title stays the first thing to see. */
-  border-image: linear-gradient(#ffe48a 0 0) fill 0 / 0 / 0 100vmax;
+  border-bottom: 1px solid var(--hair);
+  color: var(--soft);
 }
 .demo p {
   flex: 1 1 30rem;
