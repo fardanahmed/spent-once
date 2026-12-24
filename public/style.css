@@ -35,7 +35,7 @@ ul {
   list-style: none;
 }
 h1 {
-  font-size: clamp(2.75rem, 1.6rem + 5vw, 5rem);
+  font-size: min(20vw, clamp(2.75rem, 1.6rem + 5vw, 5rem));
   font-weight: 800;
   line-height: 1;
   letter-spacing: -0.04em;
