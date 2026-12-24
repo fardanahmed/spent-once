@@ -209,6 +209,10 @@ select {
   color: inherit;
   font: inherit;
 }
+/* The whole date, also with large letters on the narrowest phone. */
+.fields [type='date'] {
+  font-size: min(1em, 10vw);
+}
 button {
   min-height: 2.75rem;
   padding: 0.5rem 20px;
