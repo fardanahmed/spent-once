@@ -15,6 +15,7 @@ const TYPES = {
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.wasm': 'application/wasm',
+  '.png': 'image/png',
 };
 
 async function serve() {
@@ -165,6 +166,20 @@ async function early() {
   await page.context().close();
 }
 
+/** A link in a chat shows a title, a sentence and a picture. */
+async function shared() {
+  const { page } = await open(390, 844);
+  await page.goto(address);
+  const tag = (name) =>
+    page.locator(`meta[property="og:${name}"]`).getAttribute('content');
+  for (const name of ['title', 'description', 'url'])
+    assert.ok(await tag(name));
+  const picture = new URL(await tag('image')).pathname.split('/').at(-1);
+  const answer = await page.request.get(address + picture);
+  assert.equal(answer.headers()['content-type'], 'image/png');
+  await page.context().close();
+}
+
 /** Without the worker there is no demo. The page has to say so. */
 async function broken() {
   const { page, says } = await open(390, 844);
@@ -179,6 +194,7 @@ try {
   await walk(390, 844);
   await early();
   await broken();
+  await shared();
   console.log('The demo works.');
 } finally {
   await browser.close();
