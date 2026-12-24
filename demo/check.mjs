@@ -34,9 +34,45 @@ async function serve() {
 
 const address = values.address ?? (await serve());
 const browser = await chromium.launch();
+// The reader's own setting. Unlike a style on the page, it also moves the breakpoints that are set in rem.
+const largeLetters = await chromium.launch({
+  args: ['--blink-settings=defaultFontSize=32'],
+});
 
-async function open(width, height, options) {
-  const context = await browser.newContext({
+/** Words broken in the middle, and values cut off in their field. */
+function unreadable() {
+  const found = [];
+  const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  while (texts.nextNode()) {
+    const { data, parentElement } = texts.currentNode;
+    if (!parentElement.checkVisibility()) continue;
+    for (const { 0: word, index } of data.matchAll(/[\p{L}\p{N}]+/gu)) {
+      range.setStart(texts.currentNode, index);
+      range.setEnd(texts.currentNode, index + word.length);
+      const lines = [...range.getClientRects()].filter(
+        ({ width }) => width > 1,
+      );
+      if (new Set(lines.map(({ top }) => Math.round(top))).size > 1)
+        found.push(word);
+    }
+  }
+  const pen = document.createElement('canvas').getContext('2d');
+  for (const field of document.querySelectorAll('[type=date], [type=number]')) {
+    const { font, fontSize, paddingLeft, paddingRight } =
+      getComputedStyle(field);
+    pen.font = font;
+    // The calendar sign and the arrows need about one letter.
+    const needs = pen.measureText(field.value).width + parseFloat(fontSize);
+    const has =
+      field.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    if (needs > has) found.push(field.id);
+  }
+  return found;
+}
+
+async function open(width, height, options, from = browser) {
+  const context = await from.newContext({
     viewport: { width, height },
     ...options,
   });
@@ -72,6 +108,11 @@ async function open(width, height, options) {
         document.documentElement.clientWidth,
     );
     assert.ok(over <= 0, `${name} is ${over} px too wide at ${width}`);
+    assert.deepEqual(
+      await page.evaluate(unreadable),
+      [],
+      `${name} at ${width}`,
+    );
     if (values.shots)
       await page.screenshot({
         path: `${values.shots}/${name}-${width}.png`,
@@ -226,9 +267,22 @@ async function careless() {
   await page.getByRole('spinbutton', { name: 'Days' }).fill('1');
   await ask.click();
   await says('#message', 'Approved.');
-  await page.addStyleTag({ content: 'html { font-size: 200% }' });
-  await look('narrow-and-large');
+  await look('narrow');
   assert.deepEqual(seen.problems, []);
+  await page.context().close();
+}
+
+/** Letters set twice as large in the browser, on an old narrow phone and on a new one. */
+async function large(width, height) {
+  const { page, says, look } = await open(width, height, {}, largeLetters);
+  await page.goto(address);
+  const ask = page.getByRole('button', { name: 'Ask for leave' });
+  await ask.and(page.locator(':enabled')).waitFor({ timeout: 90_000 });
+  await look('large-start');
+  await page.getByLabel('Books the days, then hangs up').check();
+  await ask.click();
+  await says('.status', 'Not clear yet');
+  await look('large-unclear');
   await page.context().close();
 }
 
@@ -239,8 +293,11 @@ try {
   await broken();
   await noScript();
   await careless();
+  await large(280, 653);
+  await large(390, 844);
   await shared();
   console.log('The demo works.');
 } finally {
   await browser.close();
+  await largeLetters.close();
 }
