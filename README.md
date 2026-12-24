@@ -63,7 +63,7 @@ Set `HR_URL`, and the pretend one is gone. The service needs two addresses there
 npm test
 ```
 
-35 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
+36 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
 
 ## Not in here
 

@@ -41,7 +41,7 @@ export class BalancesService {
        FROM balances b LEFT JOIN requests r
          ON r.employeeId = b.employeeId AND r.locationId = b.locationId
         AND (r.status IN ('PENDING', 'UNCLEAR')
-          OR (r.status = 'APPROVED' AND r.settledAt >= b.syncedAt))
+          OR (r.status = 'APPROVED' AND r.settledAt > b.syncedAt))
        WHERE ? IS NULL OR b.employeeId = ?
        GROUP BY b.employeeId, b.locationId
        ORDER BY b.employeeId, b.locationId`,

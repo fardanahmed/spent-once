@@ -125,6 +125,19 @@ describe('the HR system books the days, then hangs up', () => {
     expect((await post('/requests', leave())).status).toBe(409);
   });
 
+  it('counts the days once when the answer and the sync share a millisecond', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(Date.now());
+    try {
+      await hr('hangs-up');
+      await post('/requests', leave());
+      await hr('answers');
+      await post('/requests/settle');
+      expect(await available()).toMatchObject({ available: 10, waiting: 0 });
+    } finally {
+      now.mockRestore();
+    }
+  });
+
   it('a sync in between does not take the days off twice for good', async () => {
     await hr('hangs-up');
     await post('/requests', leave());
