@@ -1,55 +1,84 @@
-# Time-Off Microservice
+# Spent Once
 
-[![CI](https://github.com/fardanahmed/time-off-service/actions/workflows/ci.yml/badge.svg)](https://github.com/fardanahmed/time-off-service/actions/workflows/ci.yml)
+[![CI](https://github.com/fardanahmed/spent-once/actions/workflows/ci.yml/badge.svg)](https://github.com/fardanahmed/spent-once/actions/workflows/ci.yml)
 
-A small NestJS service that manages employee time-off requests while an external Human Capital Management (HCM) system stays the source of truth for balances. Built in May 2026 for a backend take-home assignment; the assignment is summarised in [docs/ASSIGNMENT.md](docs/ASSIGNMENT.md), the design in [docs/TRD.md](docs/TRD.md) and the moving parts in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+A leave-request service that never books a day twice, even when the HR system hangs up halfway.
 
-Stack: NestJS 11, TypeORM, SQLite, `@nestjs/schedule`, `class-validator`, Jest and Supertest.
+![Two books side by side with a cut line between them. Two days are held because the answer got lost.](docs/unclear.png)
 
-## What it does
+## The problem
 
-- **Request lifecycle as a state machine.** A request is saved as `PENDING`, validated synchronously against the HCM, and ends as `APPROVED` (local balance reduced), `REJECTED` (reason stored) or `SYSTEM_ERROR` (HCM unreachable or returned an error). The employee gets the outcome in the same HTTP response.
-- **Nightly sync.** A scheduled job pulls the whole balance corpus from the HCM batch endpoint so independent changes (anniversary bonus, yearly refresh) land in the local cache. `POST /sync/trigger` runs it on demand; every run is recorded in a sync log.
-- **Defensive by default.** HCM errors are not trusted to be complete, so the service validates input itself (`ValidationPipe` with `whitelist` and `forbidNonWhitelisted`), stores the failure state instead of guessing, and returns sanitised errors to the client.
-- **Audit lines.** Request outcomes and balance reads are logged with the caller IP and employee id.
-- **Mock HCM in-process.** A `MockHcmService` and controller stand in for the real HCM so the e2e suite can set balances and inject failures.
+Leave balances live in an HR system such as Workday or SAP. Your app has to ask it to book the days. Now and then the HR system books them and the line drops before the answer arrives.
 
-## Endpoints
+Call that an error, and the employee sends the request again and loses the days twice. Call it approved, and sometimes nothing was booked. Both are guesses.
 
-| Method | Path | Purpose |
-|---|---|---|
-| `GET` | `/balances/:employeeId` | Local balance for an employee |
-| `POST` | `/balances` | Create a local balance record |
-| `POST` | `/requests` | Submit a time-off request (`employeeId`, `startDate`, `endDate`, `requestedDays` with a 0.5-day minimum) |
-| `POST` | `/sync/trigger` | Run the HCM batch sync now |
-| `GET` | `/hcm/batch` | Mock HCM: whole balance corpus |
-| `GET` | `/hcm/balance/:employeeId` | Mock HCM: real-time balance |
-| `POST` | `/hcm/timeoff` | Mock HCM: book time off |
-| `POST` | `/hcm/test/set-balance` | Test control: set a mock balance |
-| `POST` | `/hcm/test/fail-next` | Test control: make the next HCM call fail |
+## What this does instead
 
-## Run it
+- **It says "not clear yet".** The days are held, and the same dates can't be asked for again until there is an answer.
+- **It asks again with the same reference.** Every 30 seconds, until the HR system says yes or no. A request that a crash left behind is picked up the same way.
+- **Sending again is safe.** The sender chooses the request id, so ten copies are one booking.
+- **It never guesses.** Only "booked" or a refusal with a reason counts. An HTML error page, an empty body and a late answer are all "not clear yet".
+- **Balances can't drift.** The number of days left is worked out from the last sync and the requests since. It is not stored a second time.
+
+## Try it
+
+Node 22 or newer.
 
 ```bash
+git clone https://github.com/fardanahmed/spent-once.git
+cd spent-once
 npm install
-npm run start:dev      # http://localhost:3000, SQLite file timeoff.sqlite is created on first run
+npm run demo        # http://localhost:3000
 ```
+
+The page comes with a pretend HR system. Pick "Books the days, then hangs up", ask for leave, and watch both books.
+
+## API
+
+| Method | Path | What it does |
+|---|---|---|
+| `POST` | `/requests` | Ask for leave: `id` (a UUID you make), `employeeId`, `locationId`, `startDate`, `endDate`, `days` (halves allowed) |
+| `GET` | `/requests`, `/requests/:id` | The newest 100, or one. Filter with `?employeeId=` |
+| `POST` | `/requests/settle` | Ask again now about everything unclear |
+| `GET` | `/balances` | Days left and days waiting, for each person and location |
+| `POST` | `/sync` | Read all balances from the HR system now. Also runs at the start and at 2 every night |
+| `GET` | `/sync` | The last 30 syncs and whether they worked |
+
+A request ends as `APPROVED` or `REJECTED`. Before that it can be `PENDING` or `UNCLEAR`.
+
+## Use a real HR system
+
+Set `HR_URL`, and the pretend one is gone. The service needs two addresses there:
+
+- `POST /bookings` with `reference`, `employeeId`, `locationId` and `days`. It answers `{"booked": true}`, or status 422 with a `reason`.
+- `GET /balances`, a list of `employeeId`, `locationId` and `days`.
+
+**It must book each `reference` only once.** That is what makes asking again safe. If yours can't, put a small adapter in front that looks the reference up first.
+
+`PORT` and `DATABASE_FILE` can be set too.
 
 ## Tests
 
 ```bash
-npm test               # 7 unit tests
-npm run test:e2e       # 16 end-to-end tests, run in band because of SQLite locking
-npm run test:cov       # unit coverage report
+npm test
 ```
 
-The e2e suite spins up the whole app with the mock HCM and drives it over HTTP: approval with balance deduction, rejection on insufficient balance, `SYSTEM_ERROR` when the HCM fails, nightly sync success and failure, balance 404 and creation, and validation edge cases (empty id, negative or sub-half-day amounts, bad dates, extra fields, half days, requesting exactly the remaining balance).
+36 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
 
-CI (`.github/workflows/ci.yml`) runs lint, build, unit and e2e tests on every push.
+## Not in here
 
-## Out of scope
+- Sign-in. Put the service behind something that knows who is asking.
+- A manager's approval. My [Four Eyes](https://github.com/fardanahmed/four-eyes) project is about that half.
+- Cancelling leave.
+- More than one server at a time. It uses SQLite.
 
-No authentication (assumed to sit in front of the service), no manager approval routing, no UI. See the TRD for the alternatives that were considered and why they were not chosen.
+## Where it comes from
+
+It began in May 2026 as a take-home assignment called Time-Off Microservice: [the task](docs/ASSIGNMENT.md) and [the requirements document](docs/TRD.md) I wrote before the code. In December 2026 I rewrote it around the lost answer, which the first version got wrong. [docs/DESIGN.md](docs/DESIGN.md) explains the choices.
+
+## Stack
+
+TypeScript, NestJS 11, TypeORM, SQLite, Jest. The page is plain HTML, CSS and JavaScript.
 
 ## License
 

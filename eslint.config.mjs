@@ -33,12 +33,14 @@ export default tseslint.config(
     },
   },
   {
-    // supertest responses are typed any; the e2e tests read res.body by design
-    files: ['test/**/*.ts', 'src/**/*.spec.ts'],
+    // The tests read JSON answers, which are typed any.
+    files: ['test/**/*.ts'],
     rules: {
       '@typescript-eslint/no-unsafe-member-access': 'off',
       '@typescript-eslint/no-unsafe-argument': 'off',
       '@typescript-eslint/no-unsafe-assignment': 'off',
+      '@typescript-eslint/no-unsafe-call': 'off',
+      '@typescript-eslint/no-unsafe-return': 'off',
     },
   },
 );

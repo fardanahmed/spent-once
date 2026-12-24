@@ -1,5 +1,7 @@
 # Time-Off Microservice - Technical Requirement Document (TRD)
 
+> Written in May 2026 for the first version and kept as it was. The current design is in [DESIGN.md](DESIGN.md).
+
 ## Problem Statement
 
 ExampleHR offers a time-off request interface for employees, but the Human Capital Management (HCM) system (e.g., Workday or SAP) remains the absolute "Source of Truth" for employment data and time-off balances. Syncing balances between ExampleHR and the HCM is complex because:
