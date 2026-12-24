@@ -21,6 +21,17 @@ const shortDate = (day) =>
     timeZone: 'UTC',
   });
 
+// Not crypto.randomUUID: browsers leave that out when a page is opened over http in the home network.
+function newId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  // The two marks that make 16 random bytes a version 4 UUID.
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+    .replace(/^(.{8})(.{4})(.{4})(.{4})/, '$1-$2-$3-$4-');
+}
+
 async function call(path, body) {
   const response = await fetch(
     path,
@@ -186,7 +197,7 @@ $('ask').onsubmit = (event) => {
   const [employeeId, locationId] = $('who').value.split(' ');
   // The id is made here, before the first send. That is what makes a repeat recognisable.
   const request = {
-    id: crypto.randomUUID(),
+    id: newId(),
     employeeId,
     locationId,
     startDate: $('start').value,
@@ -246,6 +257,12 @@ const last = requests
 // Today on the calendar on the wall here, not in Greenwich. Swedish dates are YYYY-MM-DD.
 const today = new Date().toLocaleDateString('sv');
 nextDates([today, last ?? ''].sort().at(-1));
+// Wide enough for any real leave. It is here for slips like 2072 or 20277.
+const year = Number(today.slice(0, 4));
+for (const id of ['start', 'end']) {
+  $(id).min = `${year - 1}-01-01`;
+  $(id).max = `${year + 5}-12-31`;
+}
 setButtons(true);
 // The service asks again by itself every 30 seconds. Show it when it does.
 setInterval(

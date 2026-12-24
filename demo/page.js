@@ -15,6 +15,12 @@ worker.onmessage = ({ data: { id, status, body, failed } }) => {
   waiting.delete(id);
 };
 worker.onerror = (event) => stop(event.message);
+// The page's own script did not load, or this browser is too old to read it.
+addEventListener(
+  'error',
+  (event) => document.getElementById('who').length || stop(event.message),
+  true,
+);
 
 function stop(reason) {
   console.error(reason ?? 'The worker did not load.');

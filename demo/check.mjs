@@ -35,8 +35,11 @@ async function serve() {
 const address = values.address ?? (await serve());
 const browser = await chromium.launch();
 
-async function open(width, height) {
-  const context = await browser.newContext({ viewport: { width, height } });
+async function open(width, height, options) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    ...options,
+  });
   const page = await context.newPage();
   const seen = { requests: [], problems: [] };
   page.on('request', (request) => seen.requests.push(request.url()));
@@ -180,12 +183,52 @@ async function shared() {
   await page.context().close();
 }
 
-/** Without the worker there is no demo. The page has to say so. */
+/** Without its files there is no demo. The page has to say so. */
 async function broken() {
-  const { page, says } = await open(390, 844);
-  await page.route('**/worker.js', (route) => route.abort());
+  for (const file of ['worker.js', 'app.js', 'sqlite3.wasm']) {
+    const { page, says } = await open(390, 844);
+    await page.route(`**/${file}`, (route) => route.abort());
+    await page.goto(address);
+    await says('#ours-note', 'The demo could not start');
+    await page.context().close();
+  }
+}
+
+/** Nothing here works without JavaScript, so nothing here may look as if it did. */
+async function noScript() {
+  const { page } = await open(280, 653, { javaScriptEnabled: false });
   await page.goto(address);
-  await says('#ours-note', 'The demo could not start');
+  assert.ok(await page.locator('header noscript p').isVisible());
+  assert.ok(!(await page.locator('#ours-note').isVisible()));
+  assert.equal(await page.getByRole('button').count(), 0);
+  await page.context().close();
+}
+
+async function careless() {
+  const { page, seen, says, look } = await open(280, 653);
+  // Missing in older browsers, and wherever the page is opened over http in the home network.
+  await page.addInitScript(() => delete Crypto.prototype.randomUUID);
+  await page.goto(address);
+  const ask = page.getByRole('button', { name: 'Ask for leave' });
+  await ask.and(page.locator(':enabled')).waitFor({ timeout: 90_000 });
+
+  // A slip of the finger in the year is caught in the field, and nothing typed is lost.
+  await page.getByLabel('First day').fill('9999-12-30');
+  await page.getByLabel('Last day').fill('9999-12-31');
+  await ask.click();
+  assert.equal(await page.locator('#start:invalid').count(), 1);
+  assert.equal(await page.getByLabel('Last day').inputValue(), '9999-12-31');
+  assert.equal(await page.locator('#list li[data-id]').count(), 0);
+
+  const soon = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel('First day').fill(soon);
+  await page.getByLabel('Last day').fill(soon);
+  await page.getByRole('spinbutton', { name: 'Days' }).fill('1');
+  await ask.click();
+  await says('#message', 'Approved.');
+  await page.addStyleTag({ content: 'html { font-size: 200% }' });
+  await look('narrow-and-large');
+  assert.deepEqual(seen.problems, []);
   await page.context().close();
 }
 
@@ -194,6 +237,8 @@ try {
   await walk(390, 844);
   await early();
   await broken();
+  await noScript();
+  await careless();
   await shared();
   console.log('The demo works.');
 } finally {
