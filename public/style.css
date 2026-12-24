@@ -249,6 +249,7 @@ select {
   border-radius: 0.625rem;
   color: inherit;
   font: inherit;
+  font-weight: 400;
 }
 /* The whole date, also with large letters on the narrowest phone. */
 .fields [type='date'] {
@@ -385,13 +386,16 @@ button.quiet:hover {
     justify-self: start;
   }
 }
-@media (max-width: 24rem) {
+@media (max-width: 27rem) {
   .fields {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 /* A phone with letters set twice as large. */
 @media (max-width: 16rem) {
+  .controls {
+    padding-inline: 8px;
+  }
   #list li {
     grid-template-columns: minmax(0, 1fr);
   }
