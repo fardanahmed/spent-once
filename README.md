@@ -22,7 +22,11 @@ Call that an error, and the employee sends the request again and loses the days 
 
 ## Try it
 
-Node 22 or newer.
+**[Open the demo](https://fardanahmed.github.io/spent-once/)**, nothing to install. Pick "Books the days, then hangs up", ask for leave, and watch both books.
+
+It is this service, not a copy: the compiled code from `src/` runs in your browser, with SQLite as WebAssembly. Two things differ from a server. The service and the pretend HR system talk inside the page, so there is no real network between them. And a reload starts over. [demo/](demo) has the few pieces that stand in for Node.
+
+To run it on your own computer you need Node 22 or newer:
 
 ```bash
 git clone https://github.com/fardanahmed/spent-once.git
@@ -31,7 +35,7 @@ npm install
 npm run demo        # http://localhost:3000
 ```
 
-The page comes with a pretend HR system. Pick "Books the days, then hangs up", ask for leave, and watch both books.
+Here the two talk over real HTTP. The pretend HR system forgets everything when it stops, so the service does too.
 
 ## API
 
@@ -40,7 +44,7 @@ The page comes with a pretend HR system. Pick "Books the days, then hangs up", a
 | `POST` | `/requests` | Ask for leave: `id` (a UUID you make), `employeeId`, `locationId`, `startDate`, `endDate`, `days` (halves allowed) |
 | `GET` | `/requests`, `/requests/:id` | The newest 100, or one. Filter with `?employeeId=` |
 | `POST` | `/requests/settle` | Ask again now about everything unclear |
-| `GET` | `/balances` | Days left and days waiting, for each person and location |
+| `GET` | `/balances` | Days left for sure and days waiting, for each person and location |
 | `POST` | `/sync` | Read all balances from the HR system now. Also runs at the start and at 2 every night |
 | `GET` | `/sync` | The last 30 syncs and whether they worked |
 
@@ -48,14 +52,20 @@ A request ends as `APPROVED` or `REJECTED`. Before that it can be `PENDING` or `
 
 ## Use a real HR system
 
-Set `HR_URL`, and the pretend one is gone. The service needs two addresses there:
+Set `HR_URL`, and the pretend one is gone, together with the page that plays with it. The service needs two addresses there:
 
 - `POST /bookings` with `reference`, `employeeId`, `locationId` and `days`. It answers `{"booked": true}`, or status 422 with a `reason`.
-- `GET /balances`, a list of `employeeId`, `locationId` and `days`.
+- `GET /balances`, a list of `employeeId`, `locationId` and `days`. It has to be complete: who is not on it is removed here. An empty list counts as a fault.
 
 **It must book each `reference` only once.** That is what makes asking again safe. If yours can't, put a small adapter in front that looks the reference up first.
 
-`PORT` and `DATABASE_FILE` can be set too.
+The requests are then kept in `spent-once.sqlite`. `PORT` and `DATABASE_FILE` can be set too.
+
+## Days and time zones
+
+A day is a date on the calendar, like `2027-03-01`, without a time or a zone. It means that day at the employee's location. The service never asks what day it is today, so a server in another zone changes nothing. Past dates are allowed.
+
+Only the nightly sync has a time of day. It runs at 2 in the server's zone, which you can set with `TZ`.
 
 ## Tests
 
@@ -63,7 +73,9 @@ Set `HR_URL`, and the pretend one is gone. The service needs two addresses there
 npm test
 ```
 
-36 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
+41 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
+
+`npm run demo:build` builds the browser version into `site/`, and `npm run demo:check` walks through it in a real browser, at desktop and phone size, with an accessibility check. CI does both, publishes the result and then walks through the published page.
 
 ## Not in here
 
@@ -78,7 +90,7 @@ It began in May 2026 as a take-home assignment called Time-Off Microservice: [th
 
 ## Stack
 
-TypeScript, NestJS 11, TypeORM, SQLite, Jest. The page is plain HTML, CSS and JavaScript.
+TypeScript, NestJS 11, TypeORM, SQLite, Jest. The page is plain HTML, CSS and JavaScript. The demo is bundled with esbuild and checked with Playwright and axe.
 
 ## License
 
