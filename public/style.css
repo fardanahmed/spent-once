@@ -262,6 +262,11 @@ button.quiet:hover {
   min-height: 4.25rem;
   padding: 0.75rem 1.5rem;
 }
+#list li > *,
+#message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 #list li + li {
   border-top: 2px solid #14213d1f;
 }
@@ -276,7 +281,6 @@ button.quiet:hover {
 }
 .why {
   color: var(--soft);
-  overflow-wrap: anywhere;
 }
 
 @media (max-width: 48rem) {
@@ -325,6 +329,18 @@ button.quiet:hover {
 @media (max-width: 24rem) {
   .fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  body {
+    padding: 0;
+  }
+  .controls,
+  button {
+    display: none;
+  }
+  .days i {
+    print-color-adjust: exact;
   }
 }
 @media (prefers-reduced-motion: reduce) {

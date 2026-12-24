@@ -9,7 +9,10 @@ export function configure(app: NestExpressApplication) {
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true }),
   );
-  app.useStaticAssets(join(__dirname, '..', 'public'));
+  // The page plays with the pretend HR system. Next to a real one there is nothing for it to show.
+  if (!process.env.HR_URL) {
+    app.useStaticAssets(join(__dirname, '..', 'public'));
+  }
   return app;
 }
 

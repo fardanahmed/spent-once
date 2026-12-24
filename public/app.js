@@ -36,11 +36,12 @@ async function call(path, body) {
 }
 
 function boxes(element, left, waiting, total) {
-  const spent = Math.max(0, total - left - waiting);
+  // More can be asked for than there is, as long as nobody answers.
+  const held = Math.min(waiting, total - left);
   const row = [
     ['', left],
-    ['waiting', waiting],
-    ['spent', spent],
+    ['waiting', held],
+    ['spent', total - left - held],
   ].flatMap(([kind, n]) => [
     ...Array.from({ length: Math.floor(n) }, () => kind),
     ...(n % 1 ? [`half ${kind}`] : []),
@@ -53,6 +54,7 @@ function boxes(element, left, waiting, total) {
 }
 
 let requests = [];
+let shown;
 
 async function refresh() {
   const [balances, hr, list] = await Promise.all([
@@ -60,6 +62,10 @@ async function refresh() {
     call('/demo-hr/state'),
     call('/requests'),
   ]);
+  // Nothing new: leave the page alone, somebody may be on one of its buttons.
+  const now = JSON.stringify([balances, hr, list, $('who').value]);
+  if (now === shown) return;
+  shown = now;
   requests = list;
   if (!$('who').options.length) {
     for (const { employeeId, locationId } of balances) {
@@ -129,6 +135,7 @@ function row(request) {
       PENDING: 'Waiting for the HR system.',
     }[request.status],
   );
+  li.firstElementChild.dataset.id = request.id;
   const again = li.querySelector('.again');
   again.hidden = request.status === 'REJECTED';
   again.onclick = () =>
@@ -143,10 +150,12 @@ const send = ({ id, employeeId, locationId, startDate, endDate, days }) =>
   call('/requests', { id, employeeId, locationId, startDate, endDate, days });
 
 async function run(action) {
-  const buttons = document.querySelectorAll('button');
-  buttons.forEach((button) => (button.disabled = true));
+  const pressed = document.activeElement;
+  const id = pressed.closest('li')?.dataset.id;
+  setButtons(false);
   $('line').className = 'line busy';
   $('line-note').textContent = 'Asking';
+  shown = undefined;
   let text;
   try {
     text = await action();
@@ -157,9 +166,19 @@ async function run(action) {
     () => (text = 'The service does not answer. Is it still running?'),
   );
   $('message').textContent = text;
+  setButtons(true);
+  // A button that was switched off or drawn again loses the keyboard. Give it back.
+  const back = id
+    ? document.querySelector(`[data-id="${id}"] .again`)
+    : pressed;
+  if (back?.isConnected && !back.hidden) back.focus();
+  else $('message').focus();
+}
+
+function setButtons(on) {
   document
     .querySelectorAll('button')
-    .forEach((button) => (button.disabled = false));
+    .forEach((button) => (button.disabled = !on));
 }
 
 $('ask').onsubmit = (event) => {
@@ -210,12 +229,24 @@ function nextDates(after) {
   $('days').value = 2;
 }
 
-await refresh();
+// Chosen before this script was here.
+const early = document.querySelector('[name=mode]:checked')?.value;
+try {
+  if (early) await call('/demo-hr/mode', { mode: early });
+  await refresh();
+} catch (error) {
+  $('message').textContent = $('ours-note').textContent =
+    'The service does not answer. Is it running?';
+  throw error;
+}
 const last = requests
   .map(({ endDate }) => endDate)
   .sort()
   .at(-1);
-nextDates([iso(Date.now()), last ?? ''].sort().at(-1));
+// Today on the calendar on the wall here, not in Greenwich. Swedish dates are YYYY-MM-DD.
+const today = new Date().toLocaleDateString('sv');
+nextDates([today, last ?? ''].sort().at(-1));
+setButtons(true);
 // The service asks again by itself every 30 seconds. Show it when it does.
 setInterval(
   () => document.querySelector('button:disabled') || refresh().catch(() => {}),

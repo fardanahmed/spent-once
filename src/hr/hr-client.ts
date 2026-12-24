@@ -44,6 +44,8 @@ export class HrClient {
     const valid =
       response.ok &&
       Array.isArray(rows) &&
+      // Nobody at all is a fault over there, not a company without people.
+      rows.length > 0 &&
       rows.every(
         (row) =>
           typeof row?.employeeId === 'string' &&
@@ -56,9 +58,9 @@ export class HrClient {
 
   private call(path: string, init?: RequestInit) {
     const base =
-      process.env.HR_URL ??
+      process.env.HR_URL ||
       `http://127.0.0.1:${process.env.PORT ?? 3000}/demo-hr`;
-    return fetch(base + path, {
+    return fetch(base.replace(/\/$/, '') + path, {
       ...init,
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });

@@ -29,6 +29,12 @@ The request is saved before the HR system hears about it. If the service stops i
 
 **After a lost answer is settled, balances are read again.** A sync may already have included those days.
 
+**More days can be asked for than are left here.** The number here may be old, so a refusal would be a guess. The HR system decides. Until it answers, the days left stop at 0.
+
+**The least asked request goes first.** Asking stops at the first one without an answer, because the rest would wait for the same timeout. In the old order, one request that never got an answer held up all the others.
+
+**An empty list of balances is a fault.** People who leave disappear from the list, so they are removed here as well. Everybody at once is more likely an error on the other side.
+
 ## Looked at and left out
 
 - **A message queue.** The employee is waiting for the answer. Asking directly and repeating only what got lost is less to run.

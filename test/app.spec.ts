@@ -221,6 +221,100 @@ describe('other bad days', () => {
   });
 });
 
+it('never says that less than nothing is left', async () => {
+  await hr('down');
+  for (const month of ['03', '04', '05']) {
+    await post(
+      '/requests',
+      leave({
+        startDate: `2027-${month}-01`,
+        endDate: `2027-${month}-05`,
+        days: 5,
+      }),
+    );
+  }
+  expect((await call('/balances?employeeId=amir')).body).toMatchObject([
+    { available: 0, waiting: 15 },
+  ]);
+});
+
+it('takes an empty HR_URL for none', async () => {
+  process.env.HR_URL = '';
+  expect((await post('/sync')).body.ok).toBe(true);
+});
+
+describe('an HR system that is odd in one place', () => {
+  /** A stand-in for the HR system. `answer` gets the reference or, for balances, nothing. */
+  async function withHr(
+    answer: (reference?: string) => unknown,
+    run: () => Promise<void>,
+  ) {
+    const odd = createServer((req, res) => {
+      let text = '';
+      req.on('data', (part) => (text += part));
+      req.on('end', () => {
+        const body = text && (JSON.parse(text) as { reference: string });
+        const reply = answer(body ? body.reference : undefined);
+        if (reply === undefined) return res.writeHead(500).end();
+        res.end(JSON.stringify(reply));
+      });
+    });
+    await new Promise<void>((done) => odd.listen(0, '127.0.0.1', done));
+    const { port } = odd.address() as AddressInfo;
+    process.env.HR_URL = `http://127.0.0.1:${port}/`;
+    try {
+      await run();
+    } finally {
+      odd.closeAllConnections();
+      odd.close();
+    }
+  }
+
+  it('one request it never answers does not hold up the others', async () => {
+    await hr('down');
+    const stuck = leave();
+    const fine = leave({ startDate: '2027-04-01', endDate: '2027-04-02' });
+    await post('/requests', stuck);
+    await post('/requests', fine);
+    await withHr(
+      (reference) =>
+        reference === stuck.id ? undefined : { booked: true, reason: null },
+      async () => {
+        await post('/requests/settle');
+        await post('/requests/settle');
+        const { body } = await call('/requests');
+        expect(body.map((r: any) => [r.id, r.status])).toEqual([
+          [fine.id, 'APPROVED'],
+          [stuck.id, 'UNCLEAR'],
+        ]);
+      },
+    );
+  });
+
+  it('forgets the balance of someone who left', async () => {
+    await withHr(
+      () => [{ employeeId: 'amir', locationId: 'lahore', days: 3 }],
+      async () => {
+        await post('/sync');
+        const { body } = await call('/balances');
+        expect(body.map((b: any) => [b.employeeId, b.available])).toEqual([
+          ['amir', 3],
+        ]);
+      },
+    );
+  });
+
+  it('does not believe that everybody left', async () => {
+    await withHr(
+      () => [],
+      async () => {
+        expect((await post('/sync')).body.ok).toBe(false);
+        expect((await call('/balances')).body).toHaveLength(3);
+      },
+    );
+  });
+});
+
 describe('everything at once', () => {
   it('ten copies of one request are one booking', async () => {
     const sent = leave();
