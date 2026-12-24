@@ -75,6 +75,7 @@ await mkdir('site');
 await cp('public', 'site', { recursive: true });
 await cp('demo/page.js', 'site/page.js');
 await cp('demo/demo.css', 'site/demo.css');
+await cp('demo/og.png', 'site/og.png');
 await cp(
   'node_modules/@sqlite.org/sqlite-wasm/dist/sqlite3.wasm',
   'site/sqlite3.wasm',
@@ -103,6 +104,8 @@ const size = (
     ['worker.js', 'sqlite3.wasm'].map((file) => readFile(`site/${file}`)),
   )
 ).reduce((sum, file) => sum + gzipSync(file).length, 0);
+// Only the demo has an address, so only the demo gets tags for search and sharing.
+const head = await readFile('demo/head.html', 'utf8');
 const strip = await readFile('demo/strip.html', 'utf8');
 const page = await readFile('public/index.html', 'utf8');
 const put = (html, before, extra) => {
@@ -119,7 +122,7 @@ await writeFile(
         `Loading the service, about ${(size / 1e6).toFixed(1)} MB.`,
       ),
       '<script src="app.js"',
-      '<link rel="stylesheet" href="demo.css" />\n    <script src="page.js" type="module"></script>\n    ',
+      head,
     ),
     '<header>',
     strip,
