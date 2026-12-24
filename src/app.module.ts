@@ -1,31 +1,36 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { ScheduleModule } from '@nestjs/schedule';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { TimeOffBalanceModule } from './time-off-balance/time-off-balance.module';
-import { TimeOffRequestModule } from './time-off-request/time-off-request.module';
-import { MockHcmModule } from './mock-hcm/mock-hcm.module';
-import { SyncLogModule } from './sync-log/sync-log.module';
-import { TimeOffBalanceEntity } from './time-off-balance/time-off-balance.entity';
-import { TimeOffRequestEntity } from './time-off-request/time-off-request.entity';
-import { SyncLogEntity } from './sync-log/sync-log.entity';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { BalanceEntity } from './balances/balance.entity';
+import { BalancesController } from './balances/balances.controller';
+import { BalancesService } from './balances/balances.service';
+import { SyncRunEntity } from './balances/sync-run.entity';
+import { DemoHrController } from './hr/demo-hr.controller';
+import { HrClient } from './hr/hr-client';
+import { RequestEntity } from './requests/request.entity';
+import { RequestsController } from './requests/requests.controller';
+import { RequestsService } from './requests/requests.service';
+
+const entities = [BalanceEntity, RequestEntity, SyncRunEntity];
 
 @Module({
   imports: [
     TypeOrmModule.forRoot({
-      type: 'sqlite',
-      database: process.env.NODE_ENV === 'test' ? ':memory:' : 'timeoff.sqlite',
-      entities: [TimeOffBalanceEntity, TimeOffRequestEntity, SyncLogEntity],
-      synchronize: true, // Auto-sync for development
+      type: 'better-sqlite3',
+      database: process.env.DATABASE_FILE ?? 'spent-once.sqlite',
+      entities,
+      // shortcut: tables follow the code at start, use migrations before the first real release.
+      synchronize: true,
     }),
+    TypeOrmModule.forFeature(entities),
     ScheduleModule.forRoot(),
-    TimeOffBalanceModule,
-    TimeOffRequestModule,
-    MockHcmModule,
-    SyncLogModule,
   ],
-  controllers: [AppController],
-  providers: [AppService],
+  controllers: [
+    BalancesController,
+    RequestsController,
+    // The pretend HR system never runs next to a real one.
+    ...(process.env.HR_URL ? [] : [DemoHrController]),
+  ],
+  providers: [HrClient, BalancesService, RequestsService],
 })
 export class AppModule {}

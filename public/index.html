@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Spent Once</title>
+    <link rel="stylesheet" href="style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2314213d'/%3E%3Cpath d='m4 8 3 3 5-6' stroke='%23ffd23f' stroke-width='2' fill='none'/%3E%3C/svg%3E"
+    />
+    <script src="app.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <h1>Spent Once</h1>
+      <p>
+        Leave days live in the HR system. This service asks it to book them. Cut
+        the line at the worst moment and see that no day is spent twice.
+      </p>
+    </header>
+
+    <main>
+      <section class="stage" aria-label="The two books">
+        <div class="book">
+          <h2>Our book</h2>
+          <p class="left"><b id="ours-left">0</b> days left</p>
+          <div class="days" id="ours-days" aria-hidden="true"></div>
+          <p id="ours-note"></p>
+        </div>
+        <div class="line" id="line">
+          <svg
+            viewBox="0 0 160 60"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path class="whole" d="M0 30 C40 5 60 55 80 30 S120 5 160 30" />
+            <path
+              class="cut"
+              d="M0 30 C30 8 48 50 62 40 M98 20 C112 10 130 52 160 30"
+            />
+          </svg>
+          <p id="line-note"></p>
+        </div>
+        <div class="book">
+          <h2>HR system</h2>
+          <p class="left"><b id="hr-left">0</b> days left</p>
+          <div class="days" id="hr-days" aria-hidden="true"></div>
+          <p id="hr-note"></p>
+        </div>
+      </section>
+
+      <div class="controls">
+        <fieldset id="modes">
+          <legend>1. Choose what the HR system does</legend>
+          <label
+            ><input type="radio" name="mode" value="answers" /> Answers</label
+          >
+          <label
+            ><input type="radio" name="mode" value="hangs-up" /> Books the days,
+            then hangs up</label
+          >
+          <label
+            ><input type="radio" name="mode" value="slow" /> Answers too
+            late</label
+          >
+          <label><input type="radio" name="mode" value="down" /> Is down</label>
+        </fieldset>
+
+        <form id="ask">
+          <h2>2. Ask for leave</h2>
+          <div class="fields">
+            <label class="wide"
+              >Who
+              <select id="who" required></select
+            ></label>
+            <label>First day <input type="date" id="start" required /></label>
+            <label>Last day <input type="date" id="end" required /></label>
+            <label
+              >Days
+              <input
+                type="number"
+                id="days"
+                min="0.5"
+                max="366"
+                step="0.5"
+                required
+            /></label>
+          </div>
+          <button>Ask for leave</button>
+        </form>
+      </div>
+
+      <p id="message" role="status"></p>
+
+      <section class="requests">
+        <div class="head">
+          <h2>3. See what happened</h2>
+          <button id="settle" class="quiet" hidden>
+            Ask the HR system again now
+          </button>
+        </div>
+        <ul id="list"></ul>
+      </section>
+    </main>
+
+    <template id="row">
+      <li>
+        <b class="what"></b>
+        <span class="status"></span>
+        <span class="why"></span>
+        <button class="quiet again">Send it again</button>
+      </li>
+    </template>
+  </body>
+</html>
