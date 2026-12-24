@@ -36,7 +36,7 @@ export class BalancesService {
   list(employeeId?: string): Promise<BalanceView[]> {
     return this.balances.query(
       `SELECT b.employeeId, b.locationId, b.syncedAt,
-              b.days - COALESCE(SUM(r.days), 0) AS available,
+              MAX(b.days - COALESCE(SUM(r.days), 0), 0) AS available,
               COALESCE(SUM(CASE WHEN r.status != 'APPROVED' THEN r.days END), 0) AS waiting
        FROM balances b LEFT JOIN requests r
          ON r.employeeId = b.employeeId AND r.locationId = b.locationId
@@ -64,6 +64,16 @@ export class BalancesService {
           syncedAt: startedAt,
         })),
         ['employeeId', 'locationId'],
+      );
+      // Whoever is not in the answer has left, or moved to another location.
+      await this.balances.query(
+        `DELETE FROM balances WHERE json_array(employeeId, locationId)
+         NOT IN (SELECT value FROM json_each(?))`,
+        [
+          JSON.stringify(
+            rows.map(({ employeeId, locationId }) => [employeeId, locationId]),
+          ),
+        ],
       );
       details = `${rows.length} balances`;
     } catch (error) {

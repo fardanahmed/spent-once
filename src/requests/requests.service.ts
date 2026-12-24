@@ -119,7 +119,8 @@ export class RequestsService {
           createdAt: LessThan(Date.now() - 60_000),
         },
       ],
-      order: { createdAt: 'ASC' },
+      // Least asked first, so one that never gets an answer cannot hold up the rest.
+      order: { tries: 'ASC', createdAt: 'ASC' },
       take: 100,
     });
     let settled = 0;

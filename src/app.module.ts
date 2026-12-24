@@ -17,7 +17,10 @@ const entities = [BalanceEntity, RequestEntity, SyncRunEntity];
   imports: [
     TypeOrmModule.forRoot({
       type: 'better-sqlite3',
-      database: process.env.DATABASE_FILE ?? 'spent-once.sqlite',
+      // The pretend HR system forgets everything when it stops, so then this side has to as well.
+      database:
+        process.env.DATABASE_FILE ??
+        (process.env.HR_URL ? 'spent-once.sqlite' : ':memory:'),
       entities,
       // shortcut: tables follow the code at start, use migrations before the first real release.
       synchronize: true,
