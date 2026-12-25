@@ -20,7 +20,8 @@ Call that an error, and the employee sends the request again and loses the days 
 </picture>
 
 - **It says "not clear yet".** The days are held, and the same dates can't be asked for again until there is an answer.
-- **It asks again with the same reference.** Every 30 seconds, until the HR system says yes or no. A request that a crash left behind is picked up the same way.
+- **It asks again with the same reference.** Every 30 seconds for the first hour. A request that a crash left behind is picked up the same way.
+- **After an hour it calls for a person.** The request then says `needsPerson`. The days stay held, and only the HR system's answer can book them or give them back. Somebody looks the reference up there. Meanwhile the service asks once an hour, so a long outage clears up by itself.
 - **Sending again is safe.** The sender chooses the request id, so ten copies are one booking.
 - **It never guesses.** Only "booked" or a refusal with a reason counts. An HTML error page, an empty body and a late answer are all "not clear yet".
 - **Nobody has leave twice on one day.** PostgreSQL itself refuses it, so it also holds when two requests arrive at the same moment.
@@ -51,11 +52,12 @@ Without Docker you need Node 22 or newer and an empty PostgreSQL database. Set `
 | `POST` | `/requests` | Ask for leave: `id` (a UUID you make), `employeeId`, `locationId`, `startDate`, `endDate`, `days` (halves allowed) |
 | `GET` | `/requests`, `/requests/:id` | The newest 100, or one. Filter with `?employeeId=` |
 | `POST` | `/requests/settle` | Ask again now about everything unclear |
+| `GET` | `/requests/needs-person` | Those without an answer for over an hour, the oldest first |
 | `GET` | `/balances` | Days left for sure and days waiting, for each person and location |
 | `POST` | `/sync` | Read all balances from the HR system now. Also runs at the start and at 2 every night |
 | `GET` | `/sync` | The last 30 syncs and whether they worked |
 
-A request ends as `APPROVED` or `REJECTED`. Before that it can be `PENDING` or `UNCLEAR`.
+A request ends as `APPROVED` or `REJECTED`. Before that it can be `PENDING` or `UNCLEAR`, and after an hour `needsPerson` is true as well. Nobody can decide by hand here, because the service has no sign-in.
 
 ## Use a real HR system
 

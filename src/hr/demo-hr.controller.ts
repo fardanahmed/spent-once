@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
 import { IsIn } from 'class-validator';
 import type { Response } from 'express';
+import { DataSource } from 'typeorm';
 import type { Booking, HrBalance } from './hr-client';
 
 const MODES = ['answers', 'hangs-up', 'slow', 'down'] as const;
@@ -23,6 +24,8 @@ export class DemoHrController {
   private balances = structuredClone(START);
   private bookings = new Map<string, Booking>();
 
+  constructor(private readonly tables: DataSource) {}
+
   @Get('balances')
   getBalances(@Res() res: Response) {
     if (this.mode === 'down') return res.destroy();
@@ -43,6 +46,16 @@ export class DemoHrController {
   setMode(@Body() { mode }: ModeDto) {
     this.mode = mode;
     return { mode };
+  }
+
+  /** So that nobody has to wait for it: every request without an answer gets an hour older. */
+  @Post('hour')
+  @HttpCode(200)
+  async hour() {
+    await this.tables.query(
+      `UPDATE requests SET "createdAt" = "createdAt" - 3600000 WHERE status IN ('PENDING', 'UNCLEAR')`,
+    );
+    return {};
   }
 
   @Post('bookings')

@@ -32,6 +32,11 @@ export class RequestsController {
     return this.requests.list(employeeId);
   }
 
+  @Get('needs-person')
+  needPerson() {
+    return this.requests.needPerson();
+  }
+
   @Get(':id')
   get(@Param('id', ParseUUIDPipe) id: string) {
     return this.requests.get(id);

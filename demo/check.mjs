@@ -268,6 +268,7 @@ async function walk(width, height) {
   await page.getByRole('button', { name: 'Ask for other leave' }).click();
   // The choices stand above the form, and the keyboard is on them.
   await says('.more:has(:checked:focus) + .ticket h2', 'Ask for leave');
+  assert.ok(await page.getByText('Change what the HR system does').isHidden());
   await look('form');
   await page.getByLabel('Is down').check();
   const ask = page.getByRole('button', { name: 'Ask for leave' });
@@ -289,6 +290,14 @@ async function walk(width, height) {
   await says('#message', 'Still no answer.');
   assert.equal((await books(page)).booked, 2);
   await look('down');
+  // An hour later a person has to look, and nothing is given away.
+  await page.getByRole('button', { name: 'Let an hour pass' }).click();
+  await says('.ours .place', 'Needs a person');
+  await says('#message', 'Needs a person: no answer for over an hour.');
+  await says('#ours-note', '2 are set aside');
+  assert.ok(await page.locator('#why').isHidden());
+  assert.ok(await page.locator('#hour').isHidden());
+  await look('person');
   await next.click();
   await says('#message', 'is approved. Sent once, booked once.');
   await says('#booked', '1 booking');

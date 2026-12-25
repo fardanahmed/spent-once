@@ -56,7 +56,10 @@ function say(text, quiet = false) {
   $('message').textContent = text;
   $('message').classList.toggle('quiet', quiet);
   $('why').hidden =
-    quiet || request?.status !== 'UNCLEAR' || failure === 'down';
+    quiet ||
+    request?.status !== 'UNCLEAR' ||
+    request.needsPerson ||
+    failure === 'down';
 }
 
 const make = (tag, text) =>
@@ -79,11 +82,12 @@ function dates({ startDate, endDate }) {
     : [day(from), make('span', 'to'), day(to), month(to)];
 }
 
+const number = () => request.id.slice(0, 4).toUpperCase();
+
 function drawTicket() {
   const name = title(request.employeeId);
   for (const half of document.querySelectorAll('.ours, .theirs')) {
-    half.querySelector('.number').textContent =
-      `Request ${request.id.slice(0, 4).toUpperCase()}`;
+    half.querySelector('.number').textContent = `Request ${number()}`;
     const row = half.querySelector('.days');
     row.replaceChildren(...dates(request).flatMap((part) => [part, ' ']));
     row.classList.toggle('long', row.children.length > 3);
@@ -143,6 +147,12 @@ function draw() {
   const choicesFirst = ticket.previousElementSibling === $('choices');
   if (side === 'none' && !choicesFirst) ticket.before($('choices'));
   if (side !== 'none' && choicesFirst) ticket.after($('choices'));
+  $('choices').querySelector('summary').hidden = side === 'none';
+  if (side === 'none') $('choices').open = true;
+  document.querySelector('.place').textContent = request?.needsPerson
+    ? 'Needs a person'
+    : 'No answer yet';
+  $('hour').hidden = side !== 'held' || request.needsPerson;
   $('settle').hidden = side !== 'held';
   $('again').hidden = side === 'none' || side === 'refused';
   $('other').hidden = $('next').hidden = side === 'none';
@@ -173,17 +183,22 @@ async function refresh() {
       );
     $('who').value = 'amir lahore';
   }
-  const { status, tries } = request ?? {};
+  const { status, tries, needsPerson } = request ?? {};
   request = requests.find(({ id }) => id === request?.id) ?? request;
   if (request?.tries !== tries) failure = hr.mode;
   draw();
-  if (request?.status !== status) say(...news());
+  if (request?.status !== status || request?.needsPerson !== needsPerson)
+    say(...news());
 }
 
 /** What there is to say when the request has a new state. */
 function news() {
   const { status, tries, reason } = request;
   if (status === 'REJECTED') return [`Turned down: ${reason}`];
+  if (request.needsPerson)
+    return [
+      `Needs a person: no answer for over an hour. The days stay held. Look up request ${number()} in the HR system, or ask it again when it works.`,
+    ];
   if (status === 'PENDING') return ['Waiting for the HR system.'];
   if (status === 'UNCLEAR')
     return [
@@ -318,6 +333,11 @@ $('next').onclick = () => {
 };
 $('again').onclick = () => run(sendAgain);
 $('settle').onclick = () => run(settle);
+$('hour').onclick = () =>
+  run(async () => {
+    await call('/demo-hr/hour', {});
+    await refresh();
+  });
 $('modes').onchange = ({ target }) =>
   run(async () => {
     await setMode(target.value);
