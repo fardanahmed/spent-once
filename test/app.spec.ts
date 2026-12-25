@@ -297,8 +297,9 @@ describe('an HR system that is odd in one place', () => {
         reference === stuck.id ? undefined : { booked: true, reason: null },
       async () => {
         // The first round stops at the one without an answer, the second starts with the other.
-        expect((await post('/requests/settle')).body.settled).toBe(0);
-        expect((await post('/requests/settle')).body.settled).toBe(1);
+        const settle = async () => (await post('/requests/settle')).body;
+        expect(await settle()).toEqual({ asked: 1, settled: 0 });
+        expect(await settle()).toEqual({ asked: 2, settled: 1 });
         const { body } = await call('/requests');
         expect(body.map((r: any) => [r.id, r.status])).toEqual([
           [fine.id, 'APPROVED'],
