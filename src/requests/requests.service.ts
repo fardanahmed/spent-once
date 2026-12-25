@@ -121,8 +121,10 @@ export class RequestsService {
       order: { tries: 'ASC', createdAt: 'ASC' },
       take: 100,
     });
+    let asked = 0;
     let settled = 0;
     for (const request of open) {
+      asked++;
       const { status } = await this.ask(request);
       // Still no answer: the rest would wait for the same timeout.
       if (status === 'UNCLEAR') break;
@@ -130,7 +132,7 @@ export class RequestsService {
     }
     // A sync may have seen these days before their answer came. Start from a fresh number.
     if (settled) await this.balances.sync();
-    return { asked: open.length, settled };
+    return { asked, settled };
   }
 
   async get(id: string): Promise<RequestEntity> {
