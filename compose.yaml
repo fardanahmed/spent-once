@@ -1,0 +1,22 @@
+# The service on http://localhost:3000, with its database.
+services:
+  app:
+    build: .
+    ports: ['3000:3000']
+    environment:
+      DATABASE_URL: postgres://postgres@database/postgres
+    depends_on:
+      database:
+        condition: service_healthy
+
+  database:
+    image: postgres:19-alpine
+    environment:
+      # No password: nothing outside this file can reach it.
+      POSTGRES_HOST_AUTH_METHOD: trust
+    # The pretend HR system forgets everything when it stops, so its other half has to as well.
+    tmpfs: /var/lib/postgresql
+    healthcheck:
+      test: pg_isready -U postgres -h 127.0.0.1
+      interval: 1s
+      retries: 60

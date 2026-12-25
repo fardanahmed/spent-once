@@ -22,7 +22,7 @@ let state; // What the service and the HR system said last.
 let request; // The one on the ticket. Without one the form is there.
 let sent = 1; // How often this page has sent it. The service does not count that.
 let failure; // What the HR system did when it was asked last.
-let playing = false; // The first screen plays once by itself. Whatever the visitor presses ends it.
+let playing = false; // The story plays by itself. Whatever the visitor presses ends it.
 let turn = 0;
 let step; // The part of the play that is under way.
 
@@ -226,11 +226,31 @@ const pause = (ms) =>
 const canPlay = () =>
   state.balances.find((row) => personOf(row) === 'amir lahore')?.available >= 2;
 
+/** The first press. Until then nothing is asked for, because in the demo that is a big download. */
+async function start() {
+  say('Starting the service.', true);
+  await refresh();
+  $('modes').closest('details').hidden = false;
+  // The service asks again by itself every 30 seconds. Show it when it does.
+  setInterval(
+    () =>
+      playing ||
+      document.querySelector('button:disabled') ||
+      refresh().catch(() => {}),
+    5000,
+  );
+}
+
+function playOrAsk() {
+  if (canPlay()) play().catch(fail);
+  else $('other').onclick();
+}
+
 /** The ticket tears, the answer gets lost, and Amir sends the request three more times. */
-async function play(first = amirs()) {
+async function play() {
   const mine = ++turn;
   playing = true;
-  request = first;
+  request = amirs();
   sent = 1;
   draw();
   say('');
@@ -278,13 +298,13 @@ function setButtons(on) {
 }
 
 $('next').onclick = () => {
-  if (playing || tool.dataset.ours === 'held')
+  if (!state) void run(start).then(() => state && playOrAsk());
+  else if (playing || tool.dataset.ours === 'held')
     void run(async () => {
       await setMode('answers');
       await settle();
     });
-  else if (canPlay()) play().catch(fail);
-  else $('other').onclick();
+  else playOrAsk();
 };
 $('again').onclick = () => run(sendAgain);
 $('settle').onclick = () => run(settle);
@@ -356,29 +376,8 @@ for (const id of ['start', 'end']) {
   $(id).max = `${year + 5}-12-31`;
 }
 
-// The ticket has its dates before the service is there.
-request = amirs();
+// The page opens with the end of the story, so nobody has to press anything to see it.
+request = { ...amirs(), status: 'UNCLEAR' };
+sent = 4;
 drawTicket();
-try {
-  await refresh();
-} catch (error) {
-  $('next').hidden = true;
-  say('The service does not answer. Is it running?');
-  throw error;
-}
-setButtons(true);
-if (state.requests.length) {
-  // Somebody was here before, on a service that is still running.
-  request = { id: state.requests[0].id };
-  await refresh();
-} else {
-  play(request).catch(fail);
-}
-// The service asks again by itself every 30 seconds. Show it when it does.
-setInterval(
-  () =>
-    playing ||
-    document.querySelector('button:disabled') ||
-    refresh().catch(() => {}),
-  5000,
-);
+$('next').disabled = false;

@@ -14,7 +14,7 @@ const TYPES = {
   '.html': 'text/html',
   '.js': 'text/javascript',
   '.css': 'text/css',
-  '.wasm': 'application/wasm',
+  '.gz': 'application/gzip',
   '.png': 'image/png',
   '.woff2': 'font/woff2',
 };
@@ -24,7 +24,12 @@ async function serve() {
     const file = req.url === '/' ? '/index.html' : req.url;
     readFile(`site${file}`).then(
       (data) =>
-        res.writeHead(200, { 'content-type': TYPES[extname(file)] }).end(data),
+        res
+          .writeHead(200, {
+            'content-type': TYPES[extname(file)],
+            'content-length': data.length,
+          })
+          .end(data),
       () => res.writeHead(404).end(),
     );
   });
@@ -148,22 +153,51 @@ const books = (page) =>
     };
   });
 
-/** The page is ready when its button is. */
+/** One press loads the service. When it is there, the story plays. */
+async function press(page) {
+  await page.locator('#next').click();
+  await page.locator('.more').waitFor({ timeout: 90_000 });
+}
 async function start(page) {
   await page.goto(address);
-  await page.locator('#next:enabled').waitFor({ timeout: 90_000 });
+  await press(page);
 }
 
 async function walk(width, height) {
   const { page, seen, says, look } = await open(width, height);
+  const next = page.locator('#next');
+  const number = () => page.locator('.ours .number').innerText();
+
+  // Who presses nothing sees how it ends, and loads nothing big.
+  await page.goto(address);
+  await says('#next:enabled', /Start the demo, about \d MB/);
+  await says('#sent', 'No answer, so Amir sent it 4 times');
+  await says('#booked', '1 booking');
+  await says('.left >> nth=0', '10 of 12 days left. 2 are set aside');
+  await says('.left >> nth=1', '10 of 12 days left.');
+  await look('first');
+  assert.deepEqual(
+    seen.requests.filter((url) => /worker|\.gz/.test(url)),
+    [],
+    'the service was loaded before anybody asked for it',
+  );
+
+  // The download can be seen on the button.
+  await next.evaluate((button) => {
+    window.labels = [];
+    new MutationObserver(() => labels.push(button.textContent)).observe(
+      button,
+      { childList: true },
+    );
+  });
   const started = Date.now();
-  await start(page);
+  await press(page);
   console.log(
     `${width}: ready after ${((Date.now() - started) / 1000).toFixed(1)} s`,
   );
   const afterLoading = seen.requests.length;
-  const next = page.locator('#next');
-  const number = () => page.locator('.ours .number').innerText();
+  const labels = await page.evaluate(() => window.labels);
+  assert.ok(labels.some((label) => /^Loading, [1-9]\d?%$/.test(label)));
 
   // It starts as one ticket, both halves alike.
   await says('[data-ours=whole] #ours-note', 'Both sides agree.');
@@ -282,7 +316,9 @@ async function walk(width, height) {
 
   const { host } = new URL(address);
   assert.deepEqual(
-    seen.requests.filter((url) => new URL(url).host !== host),
+    seen.requests.filter(
+      (url) => url.startsWith('http') && new URL(url).host !== host,
+    ),
     [],
     'other hosts were asked',
   );
@@ -353,15 +389,15 @@ async function early() {
   const { page, seen, says } = await open(390, 844);
   let release;
   const held = new Promise((resolve) => (release = resolve));
-  await page.route(/\.(js|wasm)$/, async (route) => {
+  await page.route(/\.js$/, async (route) => {
     await held;
     await route.continue();
   });
   await page.goto(address, { waitUntil: 'commit' });
-  await says('#next:disabled', 'Loading, about');
+  await says('#next:disabled', 'Start the demo, about');
   await says('.ours .who', 'Amir’s request, 2 days');
   release();
-  await says('#next:enabled', 'Let the HR system answer');
+  await says('#next:enabled', 'Start the demo, about');
   assert.deepEqual(seen.problems, []);
   await page.context().close();
 }
@@ -382,10 +418,16 @@ async function shared() {
 
 /** Without its files there is no demo. The page has to say so. */
 async function broken() {
-  for (const file of ['worker.js', 'app.js', 'sqlite3.wasm']) {
+  for (const file of [
+    'app.js',
+    'worker.js',
+    'pglite.wasm.gz',
+    'btree_gist.tar.gz',
+  ]) {
     const { page, says } = await open(390, 844);
     await page.route(`**/${file}`, (route) => route.abort());
     await page.goto(address);
+    if (file !== 'app.js') await page.locator('#next').click();
     await says('#message', 'The demo could not start');
     assert.ok(await page.locator('#next').isHidden());
     await page.context().close();
@@ -397,7 +439,8 @@ async function noScript() {
   const { page } = await open(280, 653, { javaScriptEnabled: false });
   await page.goto(address);
   assert.ok(await page.locator('.under noscript p').isVisible());
-  assert.ok(await page.locator('.ours').isVisible());
+  assert.ok(await page.getByText('Amir sent it 4 times').isVisible());
+  assert.ok(await page.locator('#booked').isVisible());
   assert.ok(await page.getByText('Both are guesses.').isVisible());
   assert.equal(await page.getByRole('button').count(), 0);
   assert.ok(await page.locator('.more').isHidden());

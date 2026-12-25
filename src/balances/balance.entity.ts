@@ -9,9 +9,9 @@ export class BalanceEntity {
   @PrimaryColumn()
   locationId: string;
 
-  @Column('real')
+  @Column('double precision')
   days: number;
 
-  @Column('integer')
+  @Column('bigint')
   syncedAt: number;
 }

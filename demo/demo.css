@@ -1,4 +1,14 @@
 /* The page around the ticket. The ticket keeps its own style.css. */
+/* How much of the download is here, seen on the button. */
+#next {
+  min-width: min(13.5rem, 100%);
+  font-variant-numeric: tabular-nums;
+}
+#next:disabled {
+  background: linear-gradient(var(--ink) 0 0) 0 / calc(var(--loaded, 1) * 100%)
+    100% no-repeat #4f6a45;
+}
+
 section + section {
   padding: 5.25rem var(--side);
 }
