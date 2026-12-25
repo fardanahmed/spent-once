@@ -451,10 +451,11 @@ describe('everything at once', () => {
       const waiting = async () =>
         (await tables.query('SELECT FROM pg_locks WHERE NOT granted')).length;
       while (answered + (await waiting()) < 10);
-      expect(answered).toBe(0);
+      const tooEarly = answered;
       await other.query(end);
       await other.release();
 
+      expect(tooEarly).toBe(0);
       const codes = await Promise.all(sent);
       expect(codes.filter((code) => code === 201)).toHaveLength(getIn);
       expect(codes.filter((code) => code === 409)).toHaveLength(10 - getIn);
