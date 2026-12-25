@@ -84,10 +84,24 @@ async function withServer(answer: RequestListener, run: () => Promise<void>) {
 
 describe('a normal day', () => {
   it('approves, and both books show the same days', async () => {
-    const { status, body } = await post('/requests', leave());
+    const sent = leave();
+    const { status, body } = await post('/requests', sent);
     expect(status).toBe(201);
-    expect(body).toMatchObject({ status: 'APPROVED', tries: 1, reason: null });
-    expect(await available()).toMatchObject({ available: 10, waiting: 0 });
+    expect(body).toEqual({
+      ...sent,
+      status: 'APPROVED',
+      tries: 1,
+      reason: null,
+      createdAt: expect.any(Number),
+      settledAt: expect.any(Number),
+    });
+    expect(await available()).toEqual({
+      employeeId: 'amir',
+      locationId: 'lahore',
+      available: 10,
+      waiting: 0,
+      syncedAt: expect.any(Number),
+    });
     expect((await hrBook()).balances[0].days).toBe(10);
   });
 
@@ -416,27 +430,36 @@ describe('everything at once', () => {
   });
 
   // The stand-in has one connection, so nothing is ever really at the same moment there.
-  (server ? it : it.skip)(
-    'ten connections that save the same dates at the same moment: one gets in',
-    async () => {
-      const waiting = async () => {
-        const [{ count }] = await tables.query(
-          `SELECT count(*) FROM pg_locks WHERE NOT granted AND relation = 'requests'::regclass`,
-        );
-        return count;
-      };
-      const gate = tables.createQueryRunner();
-      await gate.startTransaction();
-      await gate.query('LOCK TABLE requests IN SHARE MODE');
-      const sent = Array.from({ length: 10 }, () => post('/requests', leave()));
-      while ((await waiting()) < 10) await new Promise((r) => setTimeout(r, 5));
-      await gate.commitTransaction();
-      await gate.release();
+  (server ? it : it.skip).each([
+    ['ROLLBACK', 1],
+    ['COMMIT', 0],
+  ])(
+    'ten requests while other leave on their dates is half saved, then %s: %i get in',
+    async (end, getIn) => {
+      const other = tables.createQueryRunner();
+      await other.query('BEGIN');
+      await other.query(
+        `INSERT INTO requests (id, "employeeId", "locationId", "startDate", "endDate", days, "createdAt")
+         VALUES ('other', 'amir', 'lahore', '2027-03-02', '2027-03-03', 2, 0)`,
+      );
+      let answered = 0;
+      const sent = Array.from({ length: 10 }, async () => {
+        const { status } = await post('/requests', leave());
+        answered++;
+        return status;
+      });
+      const waiting = async () =>
+        (await tables.query('SELECT FROM pg_locks WHERE NOT granted')).length;
+      while (answered + (await waiting()) < 10);
+      expect(answered).toBe(0);
+      await other.query(end);
+      await other.release();
 
-      const codes = (await Promise.all(sent)).map(({ status }) => status);
-      expect(codes.sort()).toEqual([201, ...Array(9).fill(409)]);
+      const codes = await Promise.all(sent);
+      expect(codes.filter((code) => code === 201)).toHaveLength(getIn);
+      expect(codes.filter((code) => code === 409)).toHaveLength(10 - getIn);
       expect((await call('/requests')).body).toHaveLength(1);
-      expect((await hrBook()).bookings).toHaveLength(1);
+      expect((await hrBook()).bookings).toHaveLength(getIn);
     },
   );
 
