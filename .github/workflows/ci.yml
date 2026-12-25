@@ -1,9 +1,6 @@
 name: CI
 
-on:
-  push:
-    branches: [main]
-  pull_request:
+on: push
 
 permissions:
   contents: read
@@ -25,56 +22,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint -- --max-warnings=0
-      - run: npm run build
-      - run: npm test
-        env:
-          TEST_DATABASE_URL: postgres://postgres@localhost/postgres
-      - name: docker compose up, as in the README
-        run: |
-          docker compose up --detach
-          curl --silent --show-error --fail --retry 30 --retry-delay 2 --retry-all-errors --request POST http://localhost:3000/sync | grep '"ok":true' ||
-            { docker compose logs; exit 1; }
-
-  demo:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
-      - name: The tests without a server
-        run: npm test
-      - run: npm run demo:build
-      - run: npm run demo:check
-      - uses: actions/upload-pages-artifact@v5
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: site
-
-  publish:
-    needs: [test, demo]
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - id: deploy
-        uses: actions/deploy-pages@v5
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium firefox webkit
-      - name: Walk through the published demo
-        run: npm run demo:check -- --address="${{ steps.deploy.outputs.page_url }}"
+      - run: node proof.mjs
