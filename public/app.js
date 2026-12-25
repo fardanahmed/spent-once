@@ -196,6 +196,8 @@ function news() {
     tries === 1
       ? 'Approved. Booked at the first try.'
       : `The HR system answered, so the request is approved. Sent ${times(sent)}, booked once.`,
+    // On a phone the words stand above the ticket and would push it down.
+    matchMedia('(max-width: 40em)').matches,
   ];
 }
 
@@ -329,7 +331,7 @@ $('other').onclick = () =>
     fill(nextDates($('who').value.split(' ')[0]));
     await refresh();
     $('choices').open = true;
-    say('Choose what the HR system does, then ask for leave.');
+    say('Make the HR system fail if you like, then ask for leave.');
   }).then(() => document.querySelector('[name=mode]:checked').focus());
 
 $('ask').onsubmit = (event) => {

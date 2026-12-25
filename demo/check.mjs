@@ -241,6 +241,7 @@ async function walk(width, height) {
   await says('#next:focus', 'Play it again');
   assert.deepEqual(await books(page), { requests: ['APPROVED'], booked: 1 });
   assert.ok(await page.locator('#why').isHidden());
+  assert.equal(await page.evaluate(() => window.tops.size), 1, 'it jumped');
   await look('answered');
 
   // Once more, and the button pressed before the ticket tears. The words stay the same.

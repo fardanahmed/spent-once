@@ -58,6 +58,7 @@ export class RequestsService {
       .createQueryBuilder()
       .insert()
       .values({ ...dto, createdAt: Date.now() })
+      // ON CONFLICT DO NOTHING. A plain INSERT is refused as well, but many at the same moment stop each other (deadlock).
       .orIgnore()
       .returning('id')
       .execute();
