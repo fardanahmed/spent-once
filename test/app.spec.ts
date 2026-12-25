@@ -291,6 +291,28 @@ describe('an HR system that is odd in one place', () => {
     );
   });
 
+  it('is not asked about a refused request again, also when other leave has its dates now', async () => {
+    const refused = leave({
+      employeeId: 'sana',
+      endDate: '2027-03-09',
+      days: 5,
+    });
+    await post('/requests', refused);
+    await post('/requests', leave({ employeeId: 'sana' }));
+    const asked: unknown[] = [];
+    await withHr(
+      (reference) => {
+        asked.push(reference);
+        return { booked: true };
+      },
+      async () => {
+        const again = await post('/requests', refused);
+        expect(again.body.status).toBe('REJECTED');
+      },
+    );
+    expect(asked).toEqual([]);
+  });
+
   it('forgets the balance of someone who left', async () => {
     await withHr(
       () => [{ employeeId: 'amir', locationId: 'lahore', days: 3 }],
