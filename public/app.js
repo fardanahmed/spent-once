@@ -1,24 +1,30 @@
 const $ = (id) => document.getElementById(id);
-const LINE = {
-  answers: 'Connected',
-  'hangs-up': 'Books, then hangs up',
-  slow: 'Answers too late',
-  down: 'No connection',
+const tool = document.querySelector('.tool');
+const DAY = 86_400_000;
+const LOST = {
+  'hangs-up': 'The HR system booked, then stopped answering',
+  slow: 'The HR system booked, then answered too late',
 };
-const STATUS = {
-  APPROVED: 'Approved',
-  REJECTED: 'Turned down',
-  UNCLEAR: 'Not clear yet',
-  PENDING: 'Sent',
+const SIDE = {
+  PENDING: 'held',
+  UNCLEAR: 'held',
+  APPROVED: 'approved',
+  REJECTED: 'refused',
 };
+const STAMP = { APPROVED: 'Approved', REJECTED: 'Turned down' };
+
 const title = (text) => text[0].toUpperCase() + text.slice(1);
-const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
-const shortDate = (day) =>
-  new Date(day).toLocaleDateString('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    timeZone: 'UTC',
-  });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const times = (n) => (n === 1 ? 'once' : `${n} times`);
+const personOf = ({ employeeId, locationId }) => `${employeeId} ${locationId}`;
+
+let state; // What the service and the HR system said last.
+let request; // The one on the ticket. Without one the form is there.
+let sent = 1; // How often this page has sent it. The service does not count that.
+let failure; // What the HR system did when it was asked last.
+let playing = false; // The story plays by itself. Whatever the visitor presses ends it.
+let turn = 0;
+let step; // The part of the play that is under way.
 
 // Not crypto.randomUUID: browsers leave that out when a page is opened over http in the home network.
 function newId() {
@@ -45,227 +51,356 @@ async function call(path, body) {
   return answer;
 }
 
-function boxes(element, left, waiting, total) {
-  // More can be asked for than there is, as long as nobody answers.
-  const held = Math.min(waiting, total - left);
-  const row = [
-    ['', left],
-    ['waiting', held],
-    ['spent', total - left - held],
-  ].flatMap(([kind, n]) => [
-    ...Array.from({ length: Math.floor(n) }, () => kind),
-    ...(n % 1 ? [`half ${kind}`] : []),
-  ]);
-  element.replaceChildren(
-    ...row.map((kind) =>
-      Object.assign(document.createElement('i'), { className: kind }),
-    ),
+/** `quiet`: the ticket shows it already, so only a screen reader needs the words. */
+function say(text, quiet = false) {
+  $('message').textContent = text;
+  $('message').classList.toggle('quiet', quiet);
+  $('why').hidden =
+    quiet || request?.status !== 'UNCLEAR' || failure === 'down';
+}
+
+const make = (tag, text) =>
+  Object.assign(document.createElement(tag), { textContent: text });
+
+/** "28 29 Dec" for two days in a row, "28 Dec to 15 Jan" for more. */
+function dates({ startDate, endDate }) {
+  const [from, to] = [startDate, endDate].map((day) => new Date(day));
+  const day = (date) => make('b', date.getUTCDate());
+  const month = (date) =>
+    make(
+      'span',
+      date.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }),
+    );
+  if (startDate === endDate) return [day(from), month(from)];
+  if (from.getUTCMonth() !== to.getUTCMonth() || to - from > 300 * DAY)
+    return [day(from), month(from), make('span', 'to'), day(to), month(to)];
+  return to - from === DAY
+    ? [day(from), day(to), month(to)]
+    : [day(from), make('span', 'to'), day(to), month(to)];
+}
+
+function drawTicket() {
+  const name = title(request.employeeId);
+  for (const half of document.querySelectorAll('.ours, .theirs')) {
+    half.querySelector('.number').textContent =
+      `Request ${request.id.slice(0, 4).toUpperCase()}`;
+    const row = half.querySelector('.days');
+    row.replaceChildren(...dates(request).flatMap((part) => [part, ' ']));
+    row.classList.toggle('long', row.children.length > 3);
+    half.querySelector('.who').textContent =
+      `${name}’s request, ${plural(request.days, 'day')}`;
+  }
+  const waiting = SIDE[request.status] === 'held' && sent > 1;
+  $('sent').replaceChildren(
+    `${waiting ? 'No answer, so ' : ''}${name} sent it `,
+    make('b', sent),
+    sent === 1 ? ' time' : ' times',
   );
 }
 
-let requests = [];
-let shown;
-
-async function refresh() {
-  const [balances, hr, list] = await Promise.all([
-    call('/balances'),
-    call('/demo-hr/state'),
-    call('/requests'),
-  ]);
-  // Nothing new: leave the page alone, somebody may be on one of its buttons.
-  const now = JSON.stringify([balances, hr, list, $('who').value]);
-  if (now === shown) return;
-  shown = now;
-  requests = list;
-  if (!$('who').options.length) {
-    for (const { employeeId, locationId } of balances) {
-      $('who').add(
-        new Option(
-          `${title(employeeId)}, ${title(locationId)}`,
-          `${employeeId} ${locationId}`,
-        ),
-      );
-    }
-    $('who').value = 'amir lahore';
-  }
-  const mine = (row) =>
-    `${row.employeeId} ${row.locationId}` === $('who').value;
+function draw() {
+  const { balances, hr } = state;
+  const person = request ? personOf(request) : $('who').value;
+  const mine = (row) => personOf(row) === person;
   const ours = balances.find(mine);
   const theirs = hr.balances.find(mine);
   if (!ours || !theirs) return;
   const bookings = hr.bookings.filter(mine);
   const total = bookings.reduce((sum, { days }) => sum + days, theirs.days);
+  const booked = bookings.some(({ reference }) => reference === request?.id);
+
+  // Whole: a request that is on its way, so nothing went wrong yet.
+  const side = request ? (SIDE[request.status] ?? 'whole') : 'none';
+  tool.dataset.ours = side;
+  tool.dataset.theirs = booked || side === 'whole' ? 'booked' : 'none';
+  if (request) drawTicket();
+  const [ourStamp, theirStamp] = document.querySelectorAll('.stamp');
+  ourStamp.textContent = STAMP[request?.status] ?? '';
+  theirStamp.textContent = booked ? 'Booked' : '';
+  $('booked').replaceChildren(...(booked ? [make('b', 1), ' booking'] : []));
+  $('line').textContent =
+    side === 'refused'
+      ? 'The HR system said no'
+      : ((booked ? LOST[failure] : null) ?? 'No connection to the HR system');
 
   $('ours-left').textContent = ours.available;
-  boxes($('ours-days'), ours.available, ours.waiting, total);
-  $('ours-note').textContent = ours.waiting
-    ? `${days(ours.waiting)} held until we know.`
-    : ours.available === theirs.days
-      ? 'The books agree.'
-      : 'Updated by the next sync.';
   $('hr-left').textContent = theirs.days;
-  boxes($('hr-days'), theirs.days, 0, total);
+  for (const all of document.querySelectorAll('.total'))
+    all.textContent = total;
+  $('ours-note').textContent = ours.waiting
+    ? `${ours.waiting} ${ours.waiting === 1 ? 'is' : 'are'} set aside until the answer comes.`
+    : ours.available === theirs.days
+      ? 'Both sides agree.'
+      : 'Updated by the next sync.';
   $('hr-note').textContent =
-    `${bookings.length || 'No'} ${bookings.length === 1 ? 'booking' : 'bookings'}.`;
+    booked || side === 'whole'
+      ? ''
+      : `${bookings.length ? plural(bookings.length, 'booking') : 'No bookings'}.`;
 
   document.querySelector(`[name=mode][value=${hr.mode}]`).checked = true;
-  $('line').className = hr.mode === 'answers' ? 'line' : 'line broken';
-  $('line-note').textContent = LINE[hr.mode];
+  // What the HR system does is chosen before the leave, so with a form it stands above it.
+  const ticket = document.querySelector('.ticket');
+  const choicesFirst = ticket.previousElementSibling === $('choices');
+  if (side === 'none' && !choicesFirst) ticket.before($('choices'));
+  if (side !== 'none' && choicesFirst) ticket.after($('choices'));
+  $('settle').hidden = side !== 'held';
+  $('again').hidden = side === 'none' || side === 'refused';
+  $('other').hidden = $('next').hidden = side === 'none';
+  $('next').textContent =
+    side === 'held' || side === 'whole'
+      ? 'Let the HR system answer'
+      : canPlay()
+        ? 'Play it again'
+        : 'Ask for other leave';
+  $('why').lastElementChild.textContent =
+    `Asked ${times(request?.tries)}. We don’t know if it was booked, so we keep asking.`;
+}
 
-  $('settle').hidden = !list.some(({ status }) => status === 'UNCLEAR');
-  $('list').replaceChildren(...list.map(row));
-  if (!list.length) {
-    const li = document.createElement('li');
-    li.style.display = 'block';
-    li.textContent =
-      'Nothing yet. Pick “Books the days, then hangs up” above and ask for leave.';
-    $('list').append(li);
+async function refresh() {
+  const [balances, hr, requests] = await Promise.all([
+    call('/balances'),
+    call('/demo-hr/state'),
+    call('/requests'),
+  ]);
+  state = { balances, hr, requests };
+  if (!$('who').options.length) {
+    for (const row of balances)
+      $('who').add(
+        new Option(
+          `${title(row.employeeId)}, ${title(row.locationId)}`,
+          personOf(row),
+        ),
+      );
+    $('who').value = 'amir lahore';
   }
+  const { status, tries } = request ?? {};
+  request = requests.find(({ id }) => id === request?.id) ?? request;
+  if (request?.tries !== tries) failure = hr.mode;
+  draw();
+  if (request?.status !== status) say(...news());
 }
 
-function row(request) {
-  const li = $('row').content.cloneNode(true);
-  const set = (name, text) => (li.querySelector(name).textContent = text);
-  set(
-    '.what',
-    `${title(request.employeeId)}, ${days(request.days)} from ${shortDate(request.startDate)}`,
-  );
-  set('.status', STATUS[request.status]);
-  li.querySelector('.status').classList.add(request.status);
-  const asked =
-    request.tries === 1 ? 'Asked once' : `Asked ${request.tries} times`;
-  set(
-    '.why',
-    {
-      APPROVED:
-        request.tries === 1
-          ? 'Booked at the first try.'
-          : `${asked}, booked once.`,
-      REJECTED: request.reason,
-      UNCLEAR: `${asked}. We don't know if it was booked, so we keep asking.`,
-      PENDING: 'Waiting for the HR system.',
-    }[request.status],
-  );
-  li.firstElementChild.dataset.id = request.id;
-  const again = li.querySelector('.again');
-  again.hidden = request.status === 'REJECTED';
-  again.onclick = () =>
-    run(async () => {
-      await send(request);
-      return 'Same request, sent again. Look at the HR book: nothing more was taken.';
-    });
-  return li;
+/** What there is to say when the request has a new state. */
+function news() {
+  const { status, tries, reason } = request;
+  if (status === 'REJECTED') return [`Turned down: ${reason}`];
+  if (status === 'PENDING') return ['Waiting for the HR system.'];
+  if (status === 'UNCLEAR')
+    return [
+      failure === 'down'
+        ? `The HR system is down. The ${request.days === 1 ? 'day is' : `${request.days} days are`} held, and Spent Once keeps asking.`
+        : 'The answer got lost. The days are held here until the HR system says what it did.',
+      playing,
+    ];
+  return [
+    tries === 1
+      ? 'Approved. Booked at the first try.'
+      : `The HR system answered, so the request is approved. Sent ${times(sent)}, booked once.`,
+  ];
 }
 
-const send = ({ id, employeeId, locationId, startDate, endDate, days }) =>
+const submit = ({ id, employeeId, locationId, startDate, endDate, days }) =>
   call('/requests', { id, employeeId, locationId, startDate, endDate, days });
+const setMode = (mode) => call('/demo-hr/mode', { mode });
+
+async function sendAgain() {
+  await submit(request);
+  sent++;
+  await refresh();
+  if (!still())
+    $('sent')
+      .closest('.half')
+      .animate(
+        { transform: ['none', 'translateX(0.9rem)', 'none'] },
+        { duration: 160, easing: 'ease-out' },
+      );
+  const booked = tool.dataset.theirs === 'booked' ? '1 booking' : 'no booking';
+  say(
+    `${title(request.employeeId)} sent the request ${times(sent)}. There is ${booked}.`,
+    true,
+  );
+}
+
+async function settle() {
+  await call('/requests/settle', {});
+  await refresh();
+  if (request.status === 'UNCLEAR')
+    say('Still no answer. Set the HR system to “Answers” and try again.');
+}
+
+const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pause = (ms) =>
+  still() || new Promise((resolve) => setTimeout(resolve, ms));
+const canPlay = () =>
+  state.balances.find((row) => personOf(row) === 'amir lahore')?.available >= 2;
+
+/** The first press. Until then nothing is asked for, because in the demo that is a big download. */
+async function start() {
+  say('Starting the service.', true);
+  await refresh();
+  $('choices').hidden = false;
+  // The service asks again by itself every 30 seconds. Show it when it does.
+  setInterval(
+    () =>
+      playing ||
+      document.querySelector('button:disabled') ||
+      refresh().catch(() => {}),
+    5000,
+  );
+}
+
+function playOrAsk() {
+  if (canPlay()) play().catch(fail);
+  else $('other').onclick();
+}
+
+/** The ticket tears, the answer gets lost, and Amir sends the request three more times. */
+async function play() {
+  const mine = ++turn;
+  playing = true;
+  request = amirs();
+  sent = 1;
+  draw();
+  say('');
+  step = setMode('hangs-up').then(() => submit(request));
+  await Promise.all([step, pause(800)]);
+  if (turn !== mine) return;
+  await (step = refresh());
+  for (const ms of [1500, 800, 800]) {
+    await pause(ms);
+    if (turn !== mine) return;
+    await (step = sendAgain());
+  }
+  if (turn === mine) playing = false;
+}
+
+function fail(error) {
+  playing = false;
+  say(
+    error instanceof TypeError
+      ? 'The service does not answer. Is it still running?'
+      : error.message,
+  );
+}
 
 async function run(action) {
   const pressed = document.activeElement;
-  const id = pressed.closest('li')?.dataset.id;
+  turn++;
+  playing = false;
   setButtons(false);
-  $('line').className = 'line busy';
-  $('line-note').textContent = 'Asking';
-  shown = undefined;
-  let text;
   try {
-    text = await action();
+    await Promise.allSettled([step]);
+    await action();
   } catch (error) {
-    text = error.message;
+    fail(error);
   }
-  await refresh().catch(
-    () => (text = 'The service does not answer. Is it still running?'),
-  );
-  $('message').textContent = text;
   setButtons(true);
-  // A button that was switched off or drawn again loses the keyboard. Give it back.
-  const back = id
-    ? document.querySelector(`[data-id="${id}"] .again`)
-    : pressed;
-  if (back?.isConnected && !back.hidden) back.focus();
+  // A button that was switched off loses the keyboard. Give it back.
+  if (pressed.getClientRects().length) pressed.focus();
   else $('message').focus();
 }
 
 function setButtons(on) {
-  document
-    .querySelectorAll('button')
-    .forEach((button) => (button.disabled = !on));
+  for (const button of document.querySelectorAll('button, fieldset'))
+    button.disabled = !on;
 }
+
+$('next').onclick = () => {
+  if (!state) void run(start).then(() => state && playOrAsk());
+  else if (playing || tool.dataset.ours === 'held')
+    void run(async () => {
+      await setMode('answers');
+      await settle();
+    });
+  else playOrAsk();
+};
+$('again').onclick = () => run(sendAgain);
+$('settle').onclick = () => run(settle);
+$('modes').onchange = ({ target }) =>
+  run(async () => {
+    await setMode(target.value);
+    await refresh();
+  });
+$('who').onchange = draw;
+
+$('other').onclick = () =>
+  run(async () => {
+    request = undefined;
+    fill(nextDates($('who').value.split(' ')[0]));
+    await refresh();
+    $('choices').open = true;
+    say('Choose what the HR system does, then ask for leave.');
+  }).then(() => document.querySelector('[name=mode]:checked').focus());
 
 $('ask').onsubmit = (event) => {
   event.preventDefault();
   const [employeeId, locationId] = $('who').value.split(' ');
-  // The id is made here, before the first send. That is what makes a repeat recognisable.
-  const request = {
-    id: newId(),
-    employeeId,
-    locationId,
-    startDate: $('start').value,
-    endDate: $('end').value,
-    days: $('days').valueAsNumber,
-  };
   void run(async () => {
-    const { status, reason } = await send(request);
-    if (status === 'APPROVED') {
-      nextDates(request.endDate);
-      return 'Approved.';
-    }
-    if (status === 'REJECTED') return `Turned down: ${reason}`;
-    nextDates(request.endDate);
-    return 'The answer got lost. The days are held here until the HR system says what it did.';
+    // The id is made here, before the first send. That is what makes a repeat recognisable.
+    const wanted = {
+      id: newId(),
+      employeeId,
+      locationId,
+      startDate: $('start').value,
+      endDate: $('end').value,
+      days: $('days').valueAsNumber,
+    };
+    await submit(wanted);
+    request = wanted;
+    sent = 1;
+    await refresh();
   });
 };
 
-$('settle').onclick = () =>
-  run(async () => {
-    const { asked, settled } = await call('/requests/settle', {});
-    return settled === asked
-      ? 'Settled. Every day was spent once.'
-      : 'Still no answer. Set the HR system to “Answers” and try again.';
-  });
-
-$('modes').onchange = async (event) => {
-  await call('/demo-hr/mode', { mode: event.target.value });
-  await refresh();
-};
-$('who').onchange = refresh;
-
-const iso = (time) => new Date(time).toISOString().slice(0, 10);
-function nextDates(after) {
-  const DAY = 86_400_000;
-  let first = Date.parse(after) + DAY;
+/** The next two working days this person has not asked for yet. */
+function nextDates(person) {
+  // Today on the calendar on the wall here, not in Greenwich. Swedish dates are YYYY-MM-DD.
+  const today = new Date().toLocaleDateString('sv');
+  const taken = (state?.requests ?? [])
+    .filter((one) => one.employeeId === person && one.status !== 'REJECTED')
+    .map(({ endDate }) => endDate);
+  let first = Date.parse([today, ...taken].sort().at(-1)) + DAY;
   while ([0, 5, 6].includes(new Date(first).getUTCDay())) first += DAY;
-  $('start').value = iso(first);
-  $('end').value = iso(first + DAY);
-  $('days').value = 2;
+  const iso = (time) => new Date(time).toISOString().slice(0, 10);
+  return { startDate: iso(first), endDate: iso(first + DAY), days: 2 };
 }
 
-// Chosen before this script was here.
-const early = document.querySelector('[name=mode]:checked')?.value;
-try {
-  if (early) await call('/demo-hr/mode', { mode: early });
-  await refresh();
-} catch (error) {
-  $('message').textContent = $('ours-note').textContent =
-    'The service does not answer. Is it running?';
-  throw error;
+/** Monday to Friday. Only a proposal: holidays and half days are for the person to know. */
+function workingDays(first, last) {
+  let days = 0;
+  for (let day = Date.parse(first); day <= Date.parse(last); day += DAY)
+    if (new Date(day).getUTCDay() % 6) days++;
+  return days;
 }
-const last = requests
-  .map(({ endDate }) => endDate)
-  .sort()
-  .at(-1);
-// Today on the calendar on the wall here, not in Greenwich. Swedish dates are YYYY-MM-DD.
-const today = new Date().toLocaleDateString('sv');
-nextDates([today, last ?? ''].sort().at(-1));
+
+const amirs = () => ({
+  id: newId(),
+  employeeId: 'amir',
+  locationId: 'lahore',
+  ...nextDates('amir'),
+});
+
+function fill({ startDate, endDate, days }) {
+  $('start').value = startDate;
+  $('end').value = endDate;
+  $('days').value = days;
+}
+
 // Wide enough for any real leave. It is here for slips like 2072 or 20277.
-const year = Number(today.slice(0, 4));
+const year = new Date().getFullYear();
 for (const id of ['start', 'end']) {
   $(id).min = `${year - 1}-01-01`;
   $(id).max = `${year + 5}-12-31`;
 }
-setButtons(true);
-// The service asks again by itself every 30 seconds. Show it when it does.
-setInterval(
-  () => document.querySelector('button:disabled') || refresh().catch(() => {}),
-  5000,
-);
+
+$('start').oninput = $('end').oninput = () => {
+  if (!$('start').validity.valid || !$('end').validity.valid) return;
+  const days = workingDays($('start').value, $('end').value);
+  if (days) $('days').value = days;
+};
+
+// The page opens with the end of the story, so nobody has to press anything to see it.
+request = { ...amirs(), status: 'UNCLEAR' };
+sent = 4;
+drawTicket();
+$('next').disabled = false;

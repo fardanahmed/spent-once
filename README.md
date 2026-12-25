@@ -2,13 +2,13 @@
 
 [![CI](https://github.com/fardanahmed/spent-once/actions/workflows/ci.yml/badge.svg)](https://github.com/fardanahmed/spent-once/actions/workflows/ci.yml)
 
-A leave-request service that never books a day twice, even when the HR system hangs up halfway.
+A leave-request service that never books a day twice, even when the HR system stops answering halfway.
 
-![Two books side by side with a cut line between them. Two days are held because the answer got lost.](docs/unclear.png)
+![A leave request as a ticket torn in two. The employee sent it four times without an answer. The HR system booked it once.](docs/unclear.png)
 
 ## The problem
 
-Leave balances live in an HR system such as Workday or SAP. Your app has to ask it to book the days. Now and then the HR system books them and the line drops before the answer arrives.
+Leave balances live in an HR system such as Workday or SAP. Your app has to ask it to book the days. Now and then the HR system books them, and the answer never arrives.
 
 Call that an error, and the employee sends the request again and loses the days twice. Call it approved, and sometimes nothing was booked. Both are guesses.
 
@@ -18,24 +18,26 @@ Call that an error, and the employee sends the request again and loses the days 
 - **It asks again with the same reference.** Every 30 seconds, until the HR system says yes or no. A request that a crash left behind is picked up the same way.
 - **Sending again is safe.** The sender chooses the request id, so ten copies are one booking.
 - **It never guesses.** Only "booked" or a refusal with a reason counts. An HTML error page, an empty body and a late answer are all "not clear yet".
+- **Nobody has leave twice on one day.** PostgreSQL itself refuses it, so it also holds when two requests arrive at the same moment.
 - **Balances can't drift.** The number of days left is worked out from the last sync and the requests since. It is not stored a second time.
 
 ## Try it
 
-**[Open the demo](https://fardanahmed.github.io/spent-once/)**, nothing to install. Pick "Books the days, then hangs up", ask for leave, and watch both books.
+**[Open the demo](https://fardanahmed.github.io/spent-once/)**, nothing to install. The ticket shows what happened: the HR system booked, the answer got lost, and Amir sent his request four times. Start the demo and let the HR system answer. Under "Change what the HR system does" it can also be down or answer too late.
 
-It is this service, not a copy: the compiled code from `src/` runs in your browser, with SQLite as WebAssembly. Two things differ from a server. The service and the pretend HR system talk inside the page, so there is no real network between them. And a reload starts over. [demo/](demo) has the few pieces that stand in for Node.
+It is this service, not a copy: the compiled code from `src/` runs in your browser, on PostgreSQL as WebAssembly ([PGlite](https://pglite.dev)). That is about 8 MB, and it is only loaded when you press the button. Two things differ from a server. The service and the pretend HR system talk inside the page, so there is no real network between them. And a reload starts over. [demo/](demo) has the few pieces that stand in for Node.
 
-To run it on your own computer you need Node 22 or newer:
+To run it on your own computer, with Docker:
 
 ```bash
 git clone https://github.com/fardanahmed/spent-once.git
 cd spent-once
-npm install
-npm run demo        # http://localhost:3000
+docker compose up        # http://localhost:3000
 ```
 
-Here the two talk over real HTTP. The pretend HR system forgets everything when it stops, so the service does too.
+Here the two talk over real HTTP. The pretend HR system forgets everything when it stops, and so does this database.
+
+Without Docker you need Node 22 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
 
 ## API
 
@@ -55,11 +57,11 @@ A request ends as `APPROVED` or `REJECTED`. Before that it can be `PENDING` or `
 Set `HR_URL`, and the pretend one is gone, together with the page that plays with it. The service needs two addresses there:
 
 - `POST /bookings` with `reference`, `employeeId`, `locationId` and `days`. It answers `{"booked": true}`, or status 422 with a `reason`.
-- `GET /balances`, a list of `employeeId`, `locationId` and `days`. It has to be complete: who is not on it is removed here. An empty list counts as a fault.
+- `GET /balances`, a list of `employeeId`, `locationId` and `days`. It has to be complete, with every person once per location: who is not on it is removed here. An empty list counts as a fault.
 
 **It must book each `reference` only once.** That is what makes asking again safe. If yours can't, put a small adapter in front that looks the reference up first.
 
-The requests are then kept in `spent-once.sqlite`. `PORT` and `DATABASE_FILE` can be set too.
+`DATABASE_URL` says where PostgreSQL is. `npm run build` and `npm run migrate` prepare the tables, now and after every update, and `npm start` starts the service. `PORT` can be set too.
 
 ## Days and time zones
 
@@ -73,7 +75,9 @@ Only the nightly sync has a time of day. It runs at 2 in the server's zone, whic
 npm test
 ```
 
-54 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
+61 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
+
+They need no database: without one they use the PostgreSQL of the demo. That one has a single connection, so two tests are skipped: ten requests arrive while other leave on the same dates is half saved. To run them too, set `TEST_DATABASE_URL` to a PostgreSQL database that may be emptied. CI runs both ways on every change.
 
 `npm run demo:build` builds the browser version into `site/`, and `npm run demo:check` walks through it in Chromium at desktop and phone size, with an accessibility check, and once in the engines of Firefox and Safari. CI does both, publishes the result and then walks through the published page.
 
@@ -82,16 +86,15 @@ npm test
 - Sign-in. Put the service behind something that knows who is asking.
 - A manager's approval. My [Four Eyes](https://github.com/fardanahmed/four-eyes) project is about that half.
 - Cancelling leave.
-- More than one server at a time. It uses SQLite.
 
 ## Where it comes from
 
-It began in May 2026 as a take-home assignment called Time-Off Microservice: [the task](docs/ASSIGNMENT.md) and [the requirements document](docs/TRD.md) I wrote before the code. In December 2026 I rewrote it around the lost answer, which the first version got wrong. [docs/DESIGN.md](docs/DESIGN.md) explains the choices.
+It began in May 2026 as a small exercise called Time-Off Microservice. In December 2026 I rewrote it around the lost answer, which the first version got wrong. [docs/DESIGN.md](docs/DESIGN.md) explains the choices.
 
 ## Stack
 
-TypeScript, NestJS 11, TypeORM, SQLite, Jest. The page is plain HTML, CSS and JavaScript. The demo is bundled with esbuild and checked with Playwright and axe.
+TypeScript, NestJS 11, TypeORM, PostgreSQL, Jest. The page is plain HTML, CSS and JavaScript. The demo is bundled with esbuild and checked with Playwright and axe.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The font is Barlow, under the [SIL Open Font License](public/fonts/OFL.txt).

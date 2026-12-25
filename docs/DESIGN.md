@@ -21,7 +21,9 @@ The request is saved before the HR system hears about it. If the service stops i
 
 **The id comes from the sender.** If the server made it, a second press of the button would look like a second request.
 
-**The overlap check and the insert are one SQL statement.** Checking first and inserting after lets two requests through when they arrive together. A test sends ten.
+**The database refuses overlapping leave.** Checking first and inserting after lets two requests through when they arrive together, even as one SQL statement: neither sees a row that the other has not finished saving. An exclusion constraint on the person and the range of days waits for it. A test leaves one request half saved and sends ten more.
+
+**The tables come from migrations.** `npm run migrate` is a step of its own, not something the service does when it starts. With two servers, both would try at once.
 
 **The balance is worked out, not stored.** The first version lowered a stored balance after an approval. Two steps can come apart, and two approvals at once could overwrite each other. Now an approval is one update, and the balance follows from it.
 

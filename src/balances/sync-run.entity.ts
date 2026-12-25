@@ -5,7 +5,7 @@ export class SyncRunEntity {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column('integer')
+  @Column('bigint')
   startedAt: number;
 
   @Column()

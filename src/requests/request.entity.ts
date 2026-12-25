@@ -1,4 +1,4 @@
-import { Column, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Column, Entity, Exclusion, Index, PrimaryColumn } from 'typeorm';
 
 export type RequestStatus =
   /** Saved here, the HR system has not been heard yet. */
@@ -9,7 +9,12 @@ export type RequestStatus =
   | 'UNCLEAR';
 
 @Entity('requests')
-@Index(['employeeId', 'startDate'])
+@Index(['employeeId', 'createdAt'])
+// Nobody can have leave twice on one day. The database refuses it, so two requests at the same moment cannot both get in.
+@Exclusion(
+  'one_leave_a_day',
+  `USING gist ("employeeId" WITH =, daterange("startDate", "endDate", '[]') WITH &&) WHERE (status <> 'REJECTED')`,
+)
 export class RequestEntity {
   /** Chosen by the sender, so sending again is the same request. */
   @PrimaryColumn('varchar')
@@ -22,13 +27,13 @@ export class RequestEntity {
   locationId: string;
 
   /** YYYY-MM-DD, so a time zone cannot move a day off. */
-  @Column()
+  @Column('date')
   startDate: string;
 
-  @Column()
+  @Column('date')
   endDate: string;
 
-  @Column('real')
+  @Column('double precision')
   days: number;
 
   @Column('varchar', { default: 'PENDING' })
@@ -41,10 +46,10 @@ export class RequestEntity {
   @Column('integer', { default: 0 })
   tries: number;
 
-  @Column('integer', { nullable: true })
+  @Column('bigint', { nullable: true })
   settledAt: number | null;
 
   @Index()
-  @Column('integer')
+  @Column('bigint')
   createdAt: number;
 }

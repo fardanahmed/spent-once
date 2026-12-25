@@ -3,17 +3,29 @@ import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
 import { createServer, RequestListener, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
-import { DataSource } from 'typeorm';
 
-process.env.DATABASE_FILE = ':memory:';
+// The tests empty every table, so they never touch DATABASE_URL.
+// Without a server of their own they run on the PostgreSQL that the demo has in the browser. It has one connection.
+const server = process.env.TEST_DATABASE_URL;
+process.env.DATABASE_URL = server ?? '';
+if (!server) jest.doMock('pg', () => jest.requireActual('../demo/pg.js'));
 import { AppModule } from '../src/app.module';
+import tables from '../src/database';
 import { RequestsService } from '../src/requests/requests.service';
 import { configure } from '../src/main';
 
 let app: NestExpressApplication;
 let base: string;
 
+beforeAll(async () => {
+  await tables.initialize();
+  await tables.runMigrations();
+}, 60_000);
+
+afterAll(() => tables.destroy());
+
 beforeEach(async () => {
+  await tables.query('TRUNCATE requests, balances, sync_runs');
   const module = await Test.createTestingModule({
     imports: [AppModule],
   }).compile();
@@ -72,10 +84,24 @@ async function withServer(answer: RequestListener, run: () => Promise<void>) {
 
 describe('a normal day', () => {
   it('approves, and both books show the same days', async () => {
-    const { status, body } = await post('/requests', leave());
+    const sent = leave();
+    const { status, body } = await post('/requests', sent);
     expect(status).toBe(201);
-    expect(body).toMatchObject({ status: 'APPROVED', tries: 1, reason: null });
-    expect(await available()).toMatchObject({ available: 10, waiting: 0 });
+    expect(body).toEqual({
+      ...sent,
+      status: 'APPROVED',
+      tries: 1,
+      reason: null,
+      createdAt: expect.any(Number),
+      settledAt: expect.any(Number),
+    });
+    expect(await available()).toEqual({
+      employeeId: 'amir',
+      locationId: 'lahore',
+      available: 10,
+      waiting: 0,
+      syncedAt: expect.any(Number),
+    });
     expect((await hrBook()).balances[0].days).toBe(10);
   });
 
@@ -193,15 +219,15 @@ describe('other bad days', () => {
   });
 
   it('picks up a request that a crash left behind, but none that is still on its way', async () => {
-    const saved = (id: string, age: number) =>
-      app.get(DataSource).query(
-        `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
-         VALUES (?, 'amir', 'lahore', '2027-03-01', '2027-03-01', 1, ?)`,
-        [id, Date.now() - age],
+    const saved = (id: string, day: string, age: number) =>
+      tables.query(
+        `INSERT INTO requests (id, "employeeId", "locationId", "startDate", "endDate", days, "createdAt")
+         VALUES ($1, 'amir', 'lahore', $2, $2, 1, $3)`,
+        [id, day, Date.now() - age],
       );
     const [crashed, onItsWay] = [randomUUID(), randomUUID()];
-    await saved(crashed, 300_000);
-    await saved(onItsWay, 1000);
+    await saved(crashed, '2027-03-01', 300_000);
+    await saved(onItsWay, '2027-03-02', 1000);
     await app.get(RequestsService).settleOpen();
     const status = async (id: string) =>
       (await call(`/requests/${id}`)).body.status;
@@ -230,6 +256,11 @@ describe('other bad days', () => {
       'balances with a server error',
       500,
       '[{"employeeId":"amir","locationId":"lahore","days":1}]',
+    ],
+    [
+      'two balances for one person',
+      200,
+      '[{"employeeId":"amir","locationId":"lahore","days":1},{"employeeId":"amir","locationId":"lahore","days":2}]',
     ],
     [
       'a balance that is no number',
@@ -398,6 +429,41 @@ describe('everything at once', () => {
     expect((await hrBook()).balances[0].days).toBe(10);
   });
 
+  // The stand-in has one connection, so nothing is ever really at the same moment there.
+  (server ? it : it.skip).each([
+    ['ROLLBACK', 1],
+    ['COMMIT', 0],
+  ])(
+    'ten requests while other leave on their dates is half saved, then %s: %i get in',
+    async (end, getIn) => {
+      const other = tables.createQueryRunner();
+      await other.query('BEGIN');
+      await other.query(
+        `INSERT INTO requests (id, "employeeId", "locationId", "startDate", "endDate", days, "createdAt")
+         VALUES ('other', 'amir', 'lahore', '2027-03-02', '2027-03-03', 2, 0)`,
+      );
+      let answered = 0;
+      const sent = Array.from({ length: 10 }, async () => {
+        const { status } = await post('/requests', leave());
+        answered++;
+        return status;
+      });
+      const waiting = async () =>
+        (await tables.query('SELECT FROM pg_locks WHERE NOT granted')).length;
+      while (answered + (await waiting()) < 10);
+      const tooEarly = answered;
+      await other.query(end);
+      await other.release();
+
+      expect(tooEarly).toBe(0);
+      const codes = await Promise.all(sent);
+      expect(codes.filter((code) => code === 201)).toHaveLength(getIn);
+      expect(codes.filter((code) => code === 409)).toHaveLength(10 - getIn);
+      expect((await call('/requests')).body).toHaveLength(1);
+      expect((await hrBook()).bookings).toHaveLength(getIn);
+    },
+  );
+
   it('an answer that got lost cannot undo one that arrived', async () => {
     await hr('down');
     const sent = leave();
@@ -434,7 +500,9 @@ describe('what comes in', () => {
     ['an id that is not a UUID', { id: '1' }, 'id must be a UUID'],
     ['no name', { employeeId: '' }, 'employeeId must be longer'],
     ['a page of name', { employeeId: 'x'.repeat(101) }, 'must be shorter'],
+    ['a zero byte', { employeeId: 'amir\0' }, 'employeeId must be text'],
     ['30 February', { startDate: '2027-02-30' }, 'must be a real date'],
+    ['the year 0', { startDate: '0000-03-01' }, 'must be a real date'],
     ['a time', { startDate: '2027-03-01T00:00:00Z' }, 'must be a real date'],
     ['an end before the start', { endDate: '2027-02-01' }, 'is before the'],
     ['more days than the calendar has', { days: 3 }, '3 days of leave in 2'],
@@ -463,11 +531,10 @@ describe('what comes in', () => {
   });
 
   it('shows the newest 100 requests and the last 30 syncs', async () => {
-    await app.get(DataSource).query(
-      `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
-       SELECT value, 'amir', 'lahore', '2027-03-01', '2027-03-01', 1, value
-       FROM json_each(?)`,
-      [JSON.stringify(Array.from({ length: 101 }, (_, i) => i))],
+    await tables.query(
+      `INSERT INTO requests (id, "employeeId", "locationId", "startDate", "endDate", days, "createdAt")
+       SELECT i, 'amir', 'lahore', date '2027-03-01' + i, date '2027-03-01' + i, 1, i
+       FROM generate_series(1, 101) AS i`,
     );
     for (let i = 0; i < 30; i++) await post('/sync');
     expect((await call('/requests')).body).toHaveLength(100);
@@ -504,17 +571,23 @@ describe('what comes in', () => {
     expect((await call('/requests?employeeId=sana')).body).toEqual([]);
   });
 
-  it.each(['?employeeId=amir&employeeId=sana', '?employeeid=amir'])(
-    'refuses the filter %s instead of showing everybody',
-    async (filter) => {
-      expect((await call(`/requests${filter}`)).status).toBe(400);
-      expect((await call(`/balances${filter}`)).status).toBe(400);
-    },
-  );
+  it.each([
+    '?employeeId=amir&employeeId=sana',
+    '?employeeid=amir',
+    '?employeeId=%00',
+  ])('refuses the filter %s instead of showing everybody', async (filter) => {
+    expect((await call(`/requests${filter}`)).status).toBe(400);
+    expect((await call(`/balances${filter}`)).status).toBe(400);
+  });
 
   it('answers 404 for a request nobody made', async () => {
     expect((await call(`/requests/${randomUUID()}`)).status).toBe(404);
   });
+});
+
+it('has the tables that the code expects', async () => {
+  const { upQueries } = await tables.driver.createSchemaBuilder().log();
+  expect(upQueries.map(({ query }) => query)).toEqual([]);
 });
 
 it('serves the page', async () => {

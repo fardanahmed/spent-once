@@ -36,6 +36,7 @@ export class RequestsService {
   async submit(dto: CreateRequestDto): Promise<RequestEntity> {
     const problem = problemWith(dto);
     if (problem) throw new BadRequestException(problem);
+    // The balance is not checked here. Ours may be old, so whether there are enough days is for the HR system to say.
 
     const isNew = await this.save(dto);
     const request = await this.requests.findOneBy({ id: dto.id });
@@ -49,27 +50,18 @@ export class RequestsService {
   }
 
   /**
-   * One statement, so two overlapping requests at the same moment cannot both get in.
-   * False when nothing was saved: the id is here already, or the dates are taken.
+   * The database lets in one request per id and one per day of leave.
+   * False when it saved nothing: the id is here already, or the dates are taken.
    */
   private async save(dto: CreateRequestDto): Promise<boolean> {
-    const saved: unknown[] = await this.requests.query(
-      `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
-       SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
-         SELECT 1 FROM requests WHERE id != ? AND employeeId = ?
-         AND status != 'REJECTED' AND startDate <= ? AND endDate >= ?)
-       ON CONFLICT (id) DO NOTHING RETURNING id`,
-      [
-        dto.id,
-        ...FIELDS.map((field) => dto[field]),
-        Date.now(),
-        dto.id,
-        dto.employeeId,
-        dto.endDate,
-        dto.startDate,
-      ],
-    );
-    return saved.length > 0;
+    const saved = await this.requests
+      .createQueryBuilder()
+      .insert()
+      .values({ ...dto, createdAt: Date.now() })
+      .orIgnore()
+      .returning('id')
+      .execute();
+    return (saved.raw as unknown[]).length > 0;
   }
 
   /**
