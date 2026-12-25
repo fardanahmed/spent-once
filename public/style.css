@@ -611,14 +611,14 @@ input[type='radio'] {
     font-size: 1.125rem;
   }
   .stamp {
-    padding: 0.35rem min(0.6rem, 2.5vw) 0.4rem;
-    font-size: min(1.5rem, 7vw);
+    padding: 0.35rem min(0.6rem, 2vw) 0.4rem;
+    font-size: min(1.5rem, 6.1vw);
   }
   .place {
     width: auto;
     height: 2.5rem;
-    padding: 0 0.4rem;
-    font-size: 0.875rem;
+    padding: 0 0.35rem;
+    font-size: clamp(0.9375rem, 4.1vw, 1rem);
   }
   .count {
     min-height: 2rem;

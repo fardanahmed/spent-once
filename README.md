@@ -4,7 +4,7 @@
 
 A leave-request service that never books a day twice, even when the HR system stops answering halfway.
 
-![A leave request as a ticket torn in two. The employee sent it four times without an answer. The HR system booked it once.](docs/unclear.png)
+<img src="docs/loop.gif" width="360" alt="A leave request as a ticket torn in two. Amir sends it four times without an answer, and the HR system still has one booking. When it answers, the two halves join and the request is approved.">
 
 ## The problem
 
@@ -13,6 +13,11 @@ Leave balances live in an HR system such as Workday or SAP. Your app has to ask 
 Call that an error, and the employee sends the request again and loses the days twice. Call it approved, and sometimes nothing was booked. Both are guesses.
 
 ## What this does instead
+
+<picture>
+  <source media="(max-width: 600px)" srcset="docs/how-it-works-tall.png">
+  <img src="docs/how-it-works.png" alt="A drawing with three lines: Amir, Spent Once and the HR system. Amir asks for leave on 28 and 29 December. Spent Once saves the request in its database first, then asks the HR system to book 2 days as request 5C85. The HR system books them, but the answer gets lost. Spent Once tells Amir &quot;Not clear yet&quot; and holds the 2 days. A second request for 29 December stops at Spent Once: the database, PostgreSQL, refuses it, because there is already leave on these dates. Spent Once asks again every 30 seconds with the same request 5C85. The HR system answers &quot;Booked&quot;, still 1 booking, and Amir gets &quot;Approved&quot;, with 10 of 12 days left.">
+</picture>
 
 - **It says "not clear yet".** The days are held, and the same dates can't be asked for again until there is an answer.
 - **It asks again with the same reference.** Every 30 seconds, until the HR system says yes or no. A request that a crash left behind is picked up the same way.
