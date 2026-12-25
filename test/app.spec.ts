@@ -90,6 +90,7 @@ describe('a normal day', () => {
     expect(body).toEqual({
       ...sent,
       status: 'APPROVED',
+      needsPerson: false,
       tries: 1,
       reason: null,
       createdAt: expect.any(Number),
@@ -216,6 +217,45 @@ describe('other bad days', () => {
     await post('/requests/settle');
     expect((await call(`/requests/${sent.id}`)).body.status).toBe('REJECTED');
     expect((await available('sana')).waiting).toBe(0);
+  });
+
+  it('calls for a person after an hour, keeps the days, and still takes the answer', async () => {
+    await hr('hangs-up');
+    const [old, young] = [
+      leave(),
+      leave({ startDate: '2027-04-01', endDate: '2027-04-02' }),
+    ];
+    await post('/requests', old);
+    const get = async (id: string) => (await call(`/requests/${id}`)).body;
+    const service = app.get(RequestsService);
+    expect(await get(old.id)).toMatchObject({ needsPerson: false, tries: 1 });
+    expect(await service.keepAsking()).toMatchObject({ asked: 1 });
+
+    await post('/demo-hr/hour');
+    await post('/requests', young);
+    expect(await get(old.id)).toMatchObject({
+      status: 'UNCLEAR',
+      needsPerson: true,
+    });
+    const listed = (await call('/requests/needs-person')).body;
+    expect(listed.map(({ id }: any) => id)).toEqual([old.id]);
+    expect(await available()).toMatchObject({ available: 8, waiting: 4 });
+    // Every 30 seconds only the young one is asked about, and the dates of the old one stay taken.
+    // Two rounds: a round without an answer ends at the first one, and the least asked goes first.
+    await service.keepAsking();
+    await service.keepAsking();
+    expect((await get(old.id)).tries).toBe(2);
+    expect((await get(young.id)).tries).toBe(3);
+    expect((await post('/requests', leave())).status).toBe(409);
+
+    await hr('answers');
+    expect(await service.settleOpen()).toEqual({ asked: 2, settled: 2 });
+    expect(await get(old.id)).toMatchObject({
+      status: 'APPROVED',
+      needsPerson: false,
+    });
+    expect((await hrBook()).bookings).toHaveLength(2);
+    expect((await call('/requests/needs-person')).body).toEqual([]);
   });
 
   it('picks up a request that a crash left behind, but none that is still on its way', async () => {

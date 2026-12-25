@@ -1,4 +1,11 @@
-import { Column, Entity, Exclusion, Index, PrimaryColumn } from 'typeorm';
+import {
+  AfterLoad,
+  Column,
+  Entity,
+  Exclusion,
+  Index,
+  PrimaryColumn,
+} from 'typeorm';
 
 export type RequestStatus =
   /** Saved here, the HR system has not been heard yet. */
@@ -7,6 +14,11 @@ export type RequestStatus =
   | 'REJECTED'
   /** Sent, but the answer was lost. The days may or may not be booked. */
   | 'UNCLEAR';
+
+/** The states without an answer. */
+export const OPEN: RequestStatus[] = ['PENDING', 'UNCLEAR'];
+/** After an hour without an answer a person has to look. */
+export const PERSON_AFTER = 3_600_000;
 
 @Entity('requests')
 @Index(['employeeId', 'createdAt'])
@@ -52,4 +64,13 @@ export class RequestEntity {
   @Index()
   @Column('bigint')
   createdAt: number;
+
+  /** Not saved, it follows from the time. The days stay held: only the HR system can book them or give them back. */
+  needsPerson: boolean;
+
+  @AfterLoad()
+  lookAtTheTime() {
+    this.needsPerson =
+      OPEN.includes(this.status) && this.createdAt <= Date.now() - PERSON_AFTER;
+  }
 }

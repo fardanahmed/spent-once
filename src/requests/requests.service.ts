@@ -7,13 +7,17 @@ import {
 } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, LessThan, Repository } from 'typeorm';
+import { Between, In, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { BalancesService } from '../balances/balances.service';
 import { HrClient } from '../hr/hr-client';
 import { CreateRequestDto, problemWith } from './create-request.dto';
-import { RequestEntity, RequestStatus } from './request.entity';
+import {
+  OPEN,
+  PERSON_AFTER,
+  RequestEntity,
+  RequestStatus,
+} from './request.entity';
 
-const OPEN: RequestStatus[] = ['PENDING', 'UNCLEAR'];
 const FIELDS = [
   'employeeId',
   'locationId',
@@ -84,7 +88,11 @@ export class RequestsService {
       if (!answer.booked) reason = answer.reason;
     } catch (error) {
       status = 'UNCLEAR';
-      this.logger.warn(`No clear answer for ${id}: ${String(error)}`);
+      if (request.needsPerson)
+        this.logger.error(
+          `No answer for ${id} for over an hour, a person has to look: ${String(error)}`,
+        );
+      else this.logger.warn(`No clear answer for ${id}: ${String(error)}`);
     }
     await this.requests.update(
       { id, status: In(OPEN) },
@@ -98,17 +106,26 @@ export class RequestsService {
     return this.get(id);
   }
 
-  /** Asks again about every request without an answer, the ones a crash left behind included. */
   @Cron(CronExpression.EVERY_30_SECONDS)
-  async settleOpen(): Promise<{ asked: number; settled: number }> {
+  keepAsking() {
+    return this.askSince(Date.now() - PERSON_AFTER);
+  }
+
+  /** The ones that need a person as well. Asking them is still safe, and after a long outage it clears them up. */
+  @Cron(CronExpression.EVERY_HOUR)
+  settleOpen() {
+    return this.askSince(0);
+  }
+
+  /** Asks again about every request without an answer, the ones a crash left behind included. */
+  private async askSince(
+    since: number,
+  ): Promise<{ asked: number; settled: number }> {
     const open = await this.requests.find({
       where: [
-        { status: 'UNCLEAR' },
+        { status: 'UNCLEAR', createdAt: MoreThan(since) },
         // A younger one may still be waiting for its first answer.
-        {
-          status: 'PENDING',
-          createdAt: LessThan(Date.now() - 60_000),
-        },
+        { status: 'PENDING', createdAt: Between(since, Date.now() - 60_000) },
       ],
       // Least asked first, so one that never gets an answer cannot hold up the rest.
       order: { tries: 'ASC', createdAt: 'ASC' },
@@ -132,6 +149,18 @@ export class RequestsService {
     const request = await this.requests.findOneBy({ id });
     if (!request) throw new NotFoundException('No such request.');
     return request;
+  }
+
+  /** Oldest first: whoever looks starts with the one that has waited longest. */
+  needPerson(): Promise<RequestEntity[]> {
+    return this.requests.find({
+      where: {
+        status: In(OPEN),
+        createdAt: LessThanOrEqual(Date.now() - PERSON_AFTER),
+      },
+      order: { createdAt: 'ASC' },
+      take: 100,
+    });
   }
 
   list(employeeId?: string): Promise<RequestEntity[]> {
