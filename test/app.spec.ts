@@ -500,6 +500,7 @@ describe('what comes in', () => {
     ['an id that is not a UUID', { id: '1' }, 'id must be a UUID'],
     ['no name', { employeeId: '' }, 'employeeId must be longer'],
     ['a page of name', { employeeId: 'x'.repeat(101) }, 'must be shorter'],
+    ['a zero byte', { employeeId: 'amir\0' }, 'employeeId must be text'],
     ['30 February', { startDate: '2027-02-30' }, 'must be a real date'],
     ['the year 0', { startDate: '0000-03-01' }, 'must be a real date'],
     ['a time', { startDate: '2027-03-01T00:00:00Z' }, 'must be a real date'],
@@ -570,13 +571,14 @@ describe('what comes in', () => {
     expect((await call('/requests?employeeId=sana')).body).toEqual([]);
   });
 
-  it.each(['?employeeId=amir&employeeId=sana', '?employeeid=amir'])(
-    'refuses the filter %s instead of showing everybody',
-    async (filter) => {
-      expect((await call(`/requests${filter}`)).status).toBe(400);
-      expect((await call(`/balances${filter}`)).status).toBe(400);
-    },
-  );
+  it.each([
+    '?employeeId=amir&employeeId=sana',
+    '?employeeid=amir',
+    '?employeeId=%00',
+  ])('refuses the filter %s instead of showing everybody', async (filter) => {
+    expect((await call(`/requests${filter}`)).status).toBe(400);
+    expect((await call(`/balances${filter}`)).status).toBe(400);
+  });
 
   it('answers 404 for a request nobody made', async () => {
     expect((await call(`/requests/${randomUUID()}`)).status).toBe(404);

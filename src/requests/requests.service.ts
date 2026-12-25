@@ -36,7 +36,7 @@ export class RequestsService {
   async submit(dto: CreateRequestDto): Promise<RequestEntity> {
     const problem = problemWith(dto);
     if (problem) throw new BadRequestException(problem);
-    // More days than are left here is not a problem yet: this number may be old. The HR system decides.
+    // The balance is not checked here. Ours may be old, so whether there are enough days is for the HR system to say.
 
     const isNew = await this.save(dto);
     const request = await this.requests.findOneBy({ id: dto.id });

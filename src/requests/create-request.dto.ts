@@ -7,10 +7,15 @@ import {
   MaxLength,
   Min,
   MinLength,
+  NotContains,
   ValidateBy,
 } from 'class-validator';
 
 const DAY_MS = 86_400_000;
+
+/** PostgreSQL cannot store a zero byte in a text. */
+export const IsPlainText = () =>
+  NotContains('\0', { message: '$property must be text' });
 
 const IsDay = () =>
   ValidateBy({
@@ -30,11 +35,13 @@ export class CreateRequestDto {
   id: string;
 
   @IsString()
+  @IsPlainText()
   @MinLength(1)
   @MaxLength(100)
   employeeId: string;
 
   @IsString()
+  @IsPlainText()
   @MinLength(1)
   @MaxLength(100)
   locationId: string;
