@@ -28,6 +28,10 @@ const browser = {
     build.onResolve({ filter: /^@sqlite.org\/sqlite-wasm$/ }, () => ({
       path: local('../node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs'),
     }));
+    // Its version for Node reads the call stack in a way that only Chrome knows. Firefox and Safari stop there.
+    build.onResolve({ filter: /^depd$/ }, () => ({
+      path: local('../node_modules/depd/lib/browser/index.js'),
+    }));
 
     build.onResolve({ filter: /^[^./]/ }, ({ path }) => {
       const name = path.replace(/^node:/, '');
