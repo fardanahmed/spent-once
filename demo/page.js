@@ -17,6 +17,7 @@ function start() {
   service.onmessage = ({ data: { id, status, body, progress, failed } }) => {
     if (failed) return stop(failed);
     if (progress) return show(progress);
+    next.style.minWidth = '';
     waiting.get(id)(new Response(body, { status }));
     waiting.delete(id);
   };
@@ -26,6 +27,8 @@ function start() {
 }
 
 function show(progress) {
+  // The words get shorter. The button keeps its size until the service is there.
+  next.style.minWidth = `${next.offsetWidth}px`;
   next.textContent =
     progress < 1 ? `Loading, ${Math.floor(progress * 100)}%` : 'Starting';
   next.style.setProperty('--loaded', progress);
