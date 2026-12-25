@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname } from 'node:path';
 import { parseArgs } from 'node:util';
-import { chromium } from 'playwright';
+import { chromium, firefox, webkit } from 'playwright';
 
 const { values } = parseArgs({
   options: { address: { type: 'string' }, shots: { type: 'string' } },
@@ -188,6 +188,27 @@ async function walk(width, height) {
   await page.context().close();
 }
 
+/** The lost answer once more, in the engines of Firefox and Safari. */
+async function elsewhere(engine) {
+  const other = await engine.launch();
+  const { page, seen, says } = await open(390, 844, {}, other);
+  await page.goto(address);
+  const ask = page.getByRole('button', { name: 'Ask for leave' });
+  await ask.and(page.locator(':enabled')).waitFor({ timeout: 90_000 });
+  await page.getByLabel('Books the days, then hangs up').check();
+  await ask.click();
+  await says('.status', 'Not clear yet');
+  await says('#hr-note', '1 booking.');
+  await page.getByLabel('Answers', { exact: true }).check();
+  await page
+    .getByRole('button', { name: 'Ask the HR system again now' })
+    .click();
+  await says('#message', 'Every day was spent once');
+  await says('#hr-note', '1 booking.');
+  assert.deepEqual(seen.problems, []);
+  await other.close();
+}
+
 /** On a slow line people press things before the scripts are there. */
 async function early() {
   const { page, seen, says } = await open(390, 844);
@@ -289,6 +310,8 @@ async function large(width, height) {
 try {
   await walk(1440, 900);
   await walk(390, 844);
+  await elsewhere(firefox);
+  await elsewhere(webkit);
   await early();
   await broken();
   await noScript();
