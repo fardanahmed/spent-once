@@ -1,427 +1,659 @@
-/* One light ground with a few soft colours, glass for what lies on it, yellow only for the days. One filled button. */
+/* Lime is the ticket. The ink is a dark tint of it. One filled button. */
+@font-face {
+  font-family: Barlow;
+  font-weight: 400;
+  font-display: swap;
+  src: url(fonts/barlow-regular.woff2) format('woff2');
+}
+@font-face {
+  font-family: Barlow;
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/barlow-semibold.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url(fonts/barlowcondensed-semibold.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 700;
+  font-display: swap;
+  src: url(fonts/barlowcondensed-bold.woff2) format('woff2');
+}
 :root {
-  color-scheme: light;
-  --day: #ffd95e;
-  --day-edge: #c08a00;
-  --ink: #112f4a;
-  --soft: #3d5a72;
-  --edge: #7a93a8;
-  --hair: #d3e0ea;
-  --go: #0a55b8;
-  --cut: #b3172b;
-  --good: #0a6640;
-  --glass: linear-gradient(
-    160deg,
-    rgb(255 255 255 / 0.78),
-    rgb(255 255 255 / 0.5) 50%,
-    rgb(255 255 255 / 0.68)
-  );
-  --shade: 0 0.8rem 1.2rem -0.8rem rgb(20 60 100 / 0.6);
+  color-scheme: only light;
+  --ground: #f3f5ea;
+  --ink: #17300f;
+  --lime: #c9f23e;
+  --rim: #7a9712;
+  --condensed: 'Barlow Condensed', Bahnschrift, 'Arial Narrow', sans-serif;
+  --ease: cubic-bezier(0.3, 0, 0.2, 1);
+  --side: 3.5rem;
 }
 * {
   box-sizing: border-box;
+  margin: 0;
 }
 [hidden] {
   display: none !important;
 }
-/* Space at the sides is in px: with large letters the room goes to the words. */
+html {
+  -webkit-text-size-adjust: 100%;
+}
 body {
-  margin: 0;
-  padding: clamp(1.5rem, 4vw, 3.5rem) max(16px, (100% - 66rem) / 2) 5rem;
-  background: #f2f7fb no-repeat;
-  background-image:
-    radial-gradient(46rem 34rem at 88% 6rem, #cbe6fc, transparent 70%),
-    radial-gradient(40rem 30rem at 4% 58rem, #cdf1e5, transparent 70%),
-    radial-gradient(40rem 26rem at 92% 74rem, #ffefb8, transparent 70%);
+  background: var(--ground);
   color: var(--ink);
   font:
-    1.0625rem/1.5 'Segoe UI Variable Text',
+    400 1.1875rem/1.45 Barlow,
     'Segoe UI',
     system-ui,
     sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  overflow-x: clip;
 }
 h1,
-h2,
-p,
-ul,
-fieldset {
-  margin: 0;
-  padding: 0;
+h2 {
+  font-family: var(--condensed);
+  font-weight: 700;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
 }
-ul {
-  list-style: none;
+p {
+  text-wrap: pretty;
 }
-h1 {
-  font-size: min(20vw, clamp(2.5rem, 1.6rem + 3.6vw, 4rem));
-  font-weight: 650;
-  line-height: 1;
-  letter-spacing: -0.035em;
-}
-h2,
-legend {
-  font-size: 1.125rem;
+b {
   font-weight: 600;
 }
-header p {
-  max-width: 37rem;
-  margin-top: 1rem;
-  font-size: 1.1875rem;
-}
 :focus-visible {
-  outline: 3px solid var(--ink);
+  outline: 2px solid var(--ink);
   outline-offset: 3px;
 }
+[tabindex='-1']:focus {
+  outline: none;
+}
 
-.stage {
-  position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 9rem minmax(0, 1fr);
-  margin-top: 2.5rem;
+.tool {
+  padding: 1.25rem var(--side) 2.5rem;
 }
-/* A sun behind the two books, so one sees that they are glass. */
-.stage::before {
-  content: '';
+.name {
+  margin-bottom: 0.6rem;
+  font-weight: 600;
+}
+h1 {
+  font-size: clamp(2.75rem, min(5.6vw, 10vh), 5.25rem);
+  line-height: 0.94;
+}
+.sub {
+  max-width: 36em;
+  margin-top: 0.6rem;
+  font-size: 1.3rem;
+}
+.under {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.7rem 1.5rem;
+  margin-top: 1.1rem;
+}
+.under > div {
+  flex: 1 1 18em;
+}
+#message {
+  max-width: 30em;
+  font-size: 1.3rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+/* The ticket shows it already. Only a screen reader needs the words. */
+#message.quiet {
   position: absolute;
-  z-index: -1;
-  top: 50%;
-  left: 50%;
-  width: min(19rem, 80%);
-  aspect-ratio: 1;
-  translate: -50% -50%;
-  background: #ffe27a;
-  border-radius: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
-.book,
-.controls,
-#list {
-  background: var(--glass);
-  border-radius: 1.5rem;
-  box-shadow:
-    inset 0 0 0 1.5px rgb(255 255 255 / 0.9),
-    0 0 0 1px rgb(20 60 100 / 0.07),
-    0 1.75rem 3rem -2rem rgb(20 60 100 / 0.5);
-  -webkit-backdrop-filter: blur(16px) saturate(1.3);
-  backdrop-filter: blur(16px) saturate(1.3);
+#why b {
+  margin-right: 0.4rem;
+  padding: 0.06rem 0.5rem;
+  background: var(--lime);
+  box-shadow: 0 0 0 1px var(--rim);
 }
-.book {
-  min-height: 15rem;
-  padding: 1.5rem 24px;
+
+/* One ticket in two halves, and under each half what that side counts. */
+.ticket {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 13rem minmax(0, 1fr);
+  margin-top: 1rem;
+  transition: grid-template-columns 0.5s var(--ease);
 }
-.left {
-  margin: 0.375rem 0 1rem;
+.cut {
+  display: grid;
+  filter: drop-shadow(0 1px 0 var(--rim)) drop-shadow(0 -1px 0 var(--rim))
+    drop-shadow(1px 0 0 var(--rim)) drop-shadow(-1px 0 0 var(--rim))
+    drop-shadow(0 0.6rem 0.75rem rgb(70 90 0 / 0.16));
 }
-.left b {
-  font-size: 3rem;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+.half {
+  min-width: 0;
+  padding: 1.1rem 2.5rem;
+  background: var(--lime);
+}
+.ours .half,
+.theirs .half {
+  --hole: radial-gradient(
+    circle 0.625rem at var(--edge),
+    transparent 96%,
+    #000
+  );
+  -webkit-mask: var(--hole) 0 0 / var(--holes) round;
+  mask: var(--hole) 0 0 / var(--holes) round;
+}
+.ours {
+  --edge: 100% 50%;
+  --holes: 100% 1.875rem;
+}
+.theirs {
+  --edge: 0 50%;
+  --holes: 100% 1.875rem;
+}
+.theirs .half {
+  padding-left: 3.9rem;
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 1rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.number {
+  font: 600 1.375rem/1.3 var(--condensed);
+  letter-spacing: 0.04em;
 }
 .days {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.375rem;
-  min-height: 1.75rem;
-  margin-bottom: 1rem;
+  align-items: baseline;
+  gap: 0 1.1rem;
+  margin: 0.6rem 0 0.5rem -0.2rem;
+  font: 700 min(2rem, 2.3vw) / 1 var(--condensed);
 }
-.days i {
-  width: 1.75rem;
-  height: 1.75rem;
-  background: var(--day);
-  border: 1.5px solid var(--day-edge);
-  border-radius: 0.4375rem;
+.days b {
+  font-size: min(5rem, 5.6vw);
+  font-weight: inherit;
+  line-height: 0.84;
+  letter-spacing: -0.01em;
 }
-.days i.half {
-  width: 0.875rem;
+.days.long {
+  column-gap: 0.75rem;
+  margin: 1.2rem 0 0.8rem -0.125rem;
+  font-size: min(1.6rem, 1.8vw);
 }
-.days i.spent {
-  background: linear-gradient(
-    to top right,
-    #0000 46%,
-    var(--edge) 46% 54%,
-    #0000 54%
-  );
-  border-color: var(--edge);
+.days.long b {
+  font-size: min(3.75rem, 4.2vw);
 }
-.days i.waiting {
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--day-edge) 0 2px,
-    #0000 2px 6px
-  );
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.4rem 1rem;
+  min-height: 4rem;
 }
-
-.line {
-  align-self: center;
-  text-align: center;
+.who {
+  font-size: 1.625rem;
+  font-weight: 600;
+  line-height: 1.25;
 }
-.line svg {
-  display: block;
-  width: 100%;
-  height: 3.75rem;
+.stamp {
+  padding: 0.45rem 0.8rem 0.5rem;
+  border: 2px solid;
+  font: 700 1.875rem/1 var(--condensed);
+  letter-spacing: 0.03em;
+  transform: rotate(-6deg);
+  animation: land 0.22s ease-out;
 }
-.line path {
-  fill: none;
-  stroke: var(--go);
-  stroke-width: 3;
-  stroke-linecap: round;
-  vector-effect: non-scaling-stroke;
-}
-.line .cut,
-.line.broken .whole {
+.stamp:empty {
   display: none;
 }
-.line.broken .cut {
-  display: inline;
-  stroke: var(--cut);
-}
-.line.busy .whole {
-  stroke-dasharray: 8 9;
-  animation: run 0.5s linear infinite;
-}
-.line p {
-  padding-inline: 0.5rem;
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.3;
-}
-.line.broken p {
-  color: #8c0f20;
-}
-@keyframes run {
-  to {
-    stroke-dashoffset: -17;
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: rotate(-6deg) scale(1.5);
   }
 }
-
-.controls {
+.place {
+  display: none;
+  place-items: center;
+  width: 8.6rem;
+  height: 3.1rem;
+  border: 1.5px dashed;
+  font-size: 1rem;
+  line-height: 1;
+}
+[data-ours='held'] .place {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 2.5rem;
-  margin-top: 1.5rem;
-  padding: 1.5rem 24px;
+}
+/* The two counts stand at the same place on both halves: one goes up, the other does not. */
+.count {
+  min-height: 2.25rem;
+  margin-top: 0.3rem;
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.count b,
+.left b {
+  font: 700 2.25rem/1 var(--condensed);
+  vertical-align: -0.08em;
+}
+.count b {
+  margin: 0 0.06em;
+}
+.count b:first-child {
+  margin-left: 0;
+}
+.left {
+  margin-top: 0.7rem;
+  font-size: 1.375rem;
+  font-weight: 600;
+}
+.left b {
+  margin-right: 0.08em;
+}
+.left > :last-child {
+  font-weight: 400;
+}
+.whose {
+  display: none;
+}
+.left ~ .left {
+  grid-column: 3;
+}
+
+/* Between the halves: what went wrong. The answer leaves the right half and never arrives. */
+.line {
+  position: relative;
+  align-self: center;
+  padding: 0 1rem 2.4rem;
+  text-align: center;
+  font: 600 1.6rem/1.12 var(--condensed);
+  letter-spacing: 0.01em;
+}
+.slip {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 2.5rem);
+  width: 5rem;
+  border: 1.5px solid;
+  background: var(--ground);
+  font:
+    600 1rem/1.5 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  opacity: 0;
+  --from: 5.5rem 0;
+  --to: -2.5rem 0;
+}
+[data-ours='held'][data-theirs='booked'] .slip {
+  animation: lose 0.95s 0.2s ease-out both;
+}
+@keyframes lose {
+  from {
+    opacity: 1;
+    translate: var(--from);
+  }
+  55% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    translate: var(--to);
+  }
+}
+/* Whole: nothing lies between the halves. */
+[data-ours='whole'] .ticket,
+[data-ours='approved'] .ticket {
+  grid-template-columns: minmax(0, 1fr) 0rem minmax(0, 1fr);
+}
+[data-ours='whole'] .line,
+[data-ours='approved'] .line {
+  visibility: hidden;
+  height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+/* No booking over there: that side has no half. */
+[data-theirs='none'] .theirs {
+  display: none;
+}
+[data-theirs='none'] .line {
+  grid-column: 2 / -1;
+}
+[data-theirs='none'] .whose {
+  display: inline;
+}
+/* Nothing asked yet: one blank ticket with the form on it. */
+#ask {
+  display: none;
+  grid-column: 1 / -1;
+}
+[data-ours='none'] #ask {
+  display: grid;
+}
+[data-ours='none'] :is(.ours, .theirs, .line) {
+  display: none;
+}
+#ask h2 {
+  margin-bottom: 0.9rem;
+  font-size: 2.75rem;
+  line-height: 1;
+}
+.fields {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr 0.6fr;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.fields label {
+  min-width: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.fields :is(input, select) {
+  display: block;
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 0.25rem;
+  padding: 0.45rem 10px;
+  background: #fff;
+  border: 1.5px solid var(--ink);
+  border-radius: 0.4rem;
+  color: inherit;
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 400;
+}
+
+.btn {
+  padding: 0.6rem 0.9rem;
+  background: none;
+  border: 1.5px solid var(--ink);
+  border-radius: 0.5rem;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    transform 0.12s ease-out,
+    background 0.12s ease-out;
+}
+.btn.fill {
+  padding: 0.9rem 1.5rem;
+  background: var(--ink);
+  color: #fff;
+  font-size: 1.25rem;
+}
+.btn:hover:enabled {
+  background: #fff;
+}
+.btn.fill:hover:enabled {
+  background: #2a4b1f;
+}
+.btn:active:enabled {
+  transform: translateY(2px);
+}
+.btn:disabled {
+  cursor: wait;
+}
+.more {
+  margin-top: 1.1rem;
+  font-size: 1.0625rem;
+}
+summary {
+  width: max-content;
+  max-width: 100%;
+  padding: 0.35rem 0;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
+  cursor: pointer;
+}
+.panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 1.25rem 3rem;
+  margin-top: 1rem;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
 }
 fieldset {
-  border: 0;
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: start;
+  gap: 0 1.75rem;
   min-width: 0;
+  padding: 0;
+  border: 0;
 }
 legend {
   padding: 0;
+  font-weight: 600;
 }
 fieldset label {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
-  min-height: 2.75rem;
-  border-bottom: 1px solid var(--hair);
+  gap: 0.5rem;
+  min-height: 2rem;
   cursor: pointer;
-}
-legend + label {
-  margin-top: 0.625rem;
 }
 input[type='radio'] {
   flex: none;
   width: 1.25rem;
   height: 1.25rem;
-  margin: 0;
-  accent-color: var(--go);
-}
-.fields {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.875rem;
-  margin: 0.75rem 0 1.125rem;
-}
-.fields label {
-  font-weight: 600;
-}
-.fields .wide {
-  grid-column: 1 / -1;
-}
-.fields input,
-select {
-  display: block;
-  width: 100%;
-  min-height: 2.75rem;
-  margin-top: 0.25rem;
-  padding: 0.375rem 10px;
-  background: #fff;
-  border: 1.5px solid var(--edge);
-  border-radius: 0.625rem;
-  color: inherit;
-  font: inherit;
-  font-weight: 400;
-}
-/* The whole date, also with large letters on the narrowest phone. */
-.fields [type='date'] {
-  font-size: min(1em, 10vw);
-}
-button {
-  min-height: 2.75rem;
-  padding: 0.5rem 20px;
-  background: linear-gradient(180deg, #1f74dc, #084a9f);
-  border: 0;
-  border-radius: 1.5rem;
-  box-shadow:
-    inset 0 1px 1px rgb(255 255 255 / 0.6),
-    var(--shade);
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  transition:
-    translate 0.18s,
-    scale 0.12s,
-    filter 0.18s;
-}
-button:hover:enabled {
-  translate: 0 -2px;
-  filter: brightness(1.07);
-}
-button:active:enabled {
-  translate: 0 0;
-  scale: 0.97;
-}
-button:disabled {
-  opacity: 0.6;
-  cursor: wait;
-}
-button.quiet {
-  background: #fff;
-  box-shadow:
-    inset 0 0 0 1.5px var(--edge),
-    var(--shade);
-  color: var(--ink);
-}
-button.quiet:hover {
-  box-shadow:
-    inset 0 0 0 1.5px var(--ink),
-    var(--shade);
+  accent-color: var(--ink);
 }
 
-#message {
-  min-height: 1.5em;
-  margin: 1.5rem 0;
-  font-size: 1.1875rem;
-  font-weight: 600;
-}
-.head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: 2.75rem;
-  margin-bottom: 0.75rem;
-}
-#list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1.3fr) 7rem minmax(0, 2fr) auto;
-  gap: 0.25rem 1.25rem;
-  align-items: center;
-  min-height: 4.25rem;
-  padding: 0.75rem 24px;
-}
-#list li > *,
-#message {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-#list li + li {
-  border-top: 1px solid var(--hair);
-}
-.status {
-  font-weight: 600;
-}
-.status.APPROVED {
-  color: var(--good);
-}
-.status.REJECTED {
-  color: var(--cut);
-}
-.why {
-  color: var(--soft);
-}
-
-@media (max-width: 48rem) {
-  .stage {
-    grid-template-columns: minmax(0, 1fr);
+/* A laptop: the stamp stays beside the name. */
+@media (max-width: 88em) {
+  .ticket {
+    grid-template-columns: minmax(0, 1fr) 11rem minmax(0, 1fr);
   }
-  .book {
-    min-height: 0;
+  .half {
+    padding-inline: 1.75rem;
+  }
+  .theirs .half {
+    padding-left: 3rem;
+  }
+  .row {
+    column-gap: 0.75rem;
+  }
+  .who {
+    font-size: 1.5rem;
+  }
+}
+/* One half above the other. */
+@media (max-width: 60em) {
+  .ticket,
+  [data-ours='whole'] .ticket,
+  [data-ours='approved'] .ticket {
+    grid-template-columns: minmax(0, 1fr);
+    margin-top: 1.25rem;
+  }
+  .ours {
+    --edge: 50% 100%;
+    --holes: 1.875rem 100%;
+  }
+  .theirs {
+    --edge: 50% 0;
+    --holes: 1.875rem 100%;
+  }
+  .half,
+  .theirs .half {
+    padding: 1.1rem min(1.25rem, 5vw) 1.2rem;
+  }
+  .ours .half {
+    padding-bottom: 2rem;
+  }
+  .theirs .half {
+    padding-top: 2rem;
+  }
+  .days {
+    column-gap: min(1rem, 3vw);
+    margin: 0.5rem 0 0.4rem -0.1rem;
+    font-size: min(2.25rem, 6.5vw);
+  }
+  .days b {
+    font-size: min(6rem, 17vw);
+  }
+  .days.long {
+    column-gap: min(0.6rem, 2vw);
+    margin: 0.9rem 0 0.7rem;
+    font-size: min(1.6rem, 5.5vw);
+  }
+  .days.long b {
+    font-size: min(4.5rem, 14vw);
+  }
+  .line,
+  [data-theirs='none'] .line,
+  .left ~ .left {
+    grid-column: 1;
   }
   .line {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    gap: 0.75rem;
-    min-height: 5rem;
-    text-align: left;
+    padding: 0.9rem 0 2.1rem;
   }
-  .line svg {
-    flex: none;
-    width: 5rem;
-    height: 2.5rem;
-    transform: rotate(90deg);
+  .slip {
+    bottom: 0.2rem;
+    --from: 0 2.2rem;
+    --to: 0 0;
   }
-  .line p {
-    flex: 0 1 11rem;
-    padding: 0;
+  .left {
+    margin-top: 1rem;
   }
-  .controls {
-    grid-template-columns: minmax(0, 1fr);
+  .left ~ .left {
+    margin-top: 0.15rem;
   }
+  .whose {
+    display: inline;
+  }
+}
+@media (max-width: 48em) {
   .fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
-  #list li {
-    grid-template-columns: minmax(0, 1fr) auto;
-    padding-inline: 18px;
-  }
-  .why {
+  .fields .wide {
     grid-column: 1 / -1;
   }
-  .again {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
 }
-@media (max-width: 27rem) {
-  .fields {
-    grid-template-columns: minmax(0, 1fr);
+@media (max-width: 40em) {
+  :root {
+    /* In px: with large letters the room goes to the words. */
+    --side: 18px;
   }
-}
-/* A phone with letters set twice as large. */
-@media (max-width: 16rem) {
-  .controls {
-    padding-inline: 8px;
-  }
-  #list li {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media print {
   body {
-    padding: 0;
+    font-size: 1.0625rem;
   }
-  .controls,
-  button {
-    display: none;
+  .tool {
+    padding-top: 1rem;
   }
-  .days i {
-    print-color-adjust: exact;
+  h1 {
+    font-size: min(2.75rem, 11.4vw);
+  }
+  .sub {
+    margin-top: 0.4rem;
+    font-size: 1.125rem;
+  }
+  #message,
+  .count,
+  .left,
+  .btn.fill {
+    font-size: 1.125rem;
+  }
+  .half,
+  .theirs .half {
+    padding-block: 0.75rem 0.8rem;
+  }
+  .ours .half {
+    padding-bottom: 1.5rem;
+  }
+  .theirs .half {
+    padding-top: 1.5rem;
+  }
+  .top {
+    font-size: 1.0625rem;
+  }
+  .number {
+    font-size: 1.125rem;
+  }
+  .days {
+    margin: 0.2rem 0 0.1rem -0.1rem;
+    font-size: min(1.375rem, 8vw);
+  }
+  .days b {
+    font-size: min(2.75rem, 17vw);
+  }
+  .row {
+    column-gap: 0.5rem;
+    min-height: 2.6rem;
+  }
+  .who {
+    font-size: 1.125rem;
+  }
+  .stamp {
+    padding: 0.35rem min(0.6rem, 2.5vw) 0.4rem;
+    font-size: min(1.5rem, 7vw);
+  }
+  .place {
+    width: auto;
+    height: 2.5rem;
+    padding: 0 0.4rem;
+    font-size: 0.875rem;
+  }
+  .count {
+    min-height: 2rem;
+  }
+  .count b {
+    font-size: 2rem;
+  }
+  .left b {
+    font-size: 1.75rem;
+  }
+  .line {
+    padding: 0.45rem 0 1.9rem;
+    font-size: 1.4rem;
+  }
+  #ask h2 {
+    font-size: 1.9rem;
+  }
+  fieldset {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 22em) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* The whole date, also with large letters. */
+  .fields :is(input, select) {
+    font-size: min(1.125rem, 10vw);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .line.busy .whole {
-    animation: none;
-  }
-  button {
-    transition: none;
-  }
-}
-@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  :root {
-    --glass: #fff;
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
 }

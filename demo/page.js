@@ -24,6 +24,7 @@ addEventListener(
 
 function stop(reason) {
   console.error(reason ?? 'The worker did not load.');
-  document.getElementById('ours-note').textContent =
-    'The demo could not start. It needs an up-to-date browser. The code link above shows how to run it on your own computer.';
+  document.getElementById('next').hidden = true;
+  document.getElementById('message').textContent =
+    'The demo could not start. It needs an up-to-date browser.';
 }

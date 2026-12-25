@@ -28,6 +28,10 @@ const browser = {
     build.onResolve({ filter: /^@sqlite.org\/sqlite-wasm$/ }, () => ({
       path: local('../node_modules/@sqlite.org/sqlite-wasm/dist/index.mjs'),
     }));
+    // Its version for Node reads the call stack in a way that only Chrome knows. Firefox and Safari stop there.
+    build.onResolve({ filter: /^depd$/ }, () => ({
+      path: local('../node_modules/depd/lib/browser/index.js'),
+    }));
 
     build.onResolve({ filter: /^[^./]/ }, ({ path }) => {
       const name = path.replace(/^node:/, '');
@@ -106,7 +110,7 @@ const size = (
 ).reduce((sum, file) => sum + gzipSync(file).length, 0);
 // Only the demo has an address, so only the demo gets tags for search and sharing.
 const head = await readFile('demo/head.html', 'utf8');
-const strip = await readFile('demo/strip.html', 'utf8');
+const story = await readFile('demo/story.html', 'utf8');
 const page = await readFile('public/index.html', 'utf8');
 const put = (html, before, extra) => {
   if (!html.includes(before))
@@ -118,14 +122,14 @@ await writeFile(
   put(
     put(
       page.replace(
-        'Loading the service.',
-        `Loading the service, about ${(size / 1e6).toFixed(1)} MB.`,
+        'Loading the service',
+        `Loading, about ${(size / 1e6).toFixed(1)} MB`,
       ),
       '<script src="app.js"',
       head,
     ),
-    '<header>',
-    strip,
+    '    </main>',
+    story,
   ),
 );
 console.log(
