@@ -44,6 +44,7 @@ export class RequestEntity {
   @Column('integer', { nullable: true })
   settledAt: number | null;
 
+  @Index()
   @Column('integer')
   createdAt: number;
 }

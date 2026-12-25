@@ -1,7 +1,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
-import { createServer, Server } from 'node:http';
+import { createServer, RequestListener } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { DataSource } from 'typeorm';
 
@@ -55,6 +55,20 @@ const leave = (over: object = {}) => ({
 const hrBook = async () => (await call('/demo-hr/state')).body;
 const available = async (employeeId = 'amir') =>
   (await call(`/balances?employeeId=${employeeId}`)).body[0];
+
+/** Puts another server in the place of the pretend HR system. */
+async function withServer(answer: RequestListener, run: () => Promise<void>) {
+  const server = createServer(answer);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  process.env.HR_URL = `http://127.0.0.1:${port}/`;
+  try {
+    await run();
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
 
 describe('a normal day', () => {
   it('approves, and both books show the same days', async () => {
@@ -204,21 +218,15 @@ describe('other bad days', () => {
     ['"fine" without saying it was booked', 200, '{"ok":true}'],
     ['nothing at all', 200, 'null'],
     ['a refusal without a reason', 422, '{}'],
-  ])('does not guess when the answer is %s', async (_, code, text) => {
-    const strange: Server = createServer((_req, res) =>
-      res.writeHead(code).end(text),
-    );
-    await new Promise<void>((done) => strange.listen(0, '127.0.0.1', done));
-    const { port } = strange.address() as AddressInfo;
-    process.env.HR_URL = `http://127.0.0.1:${port}`;
-    try {
-      expect((await post('/requests', leave())).body.status).toBe('UNCLEAR');
-      expect((await post('/sync')).body.ok).toBe(false);
-    } finally {
-      strange.closeAllConnections();
-      strange.close();
-    }
-  });
+  ])('does not guess when the answer is %s', (_, code, text) =>
+    withServer(
+      (_req, res) => res.writeHead(code).end(text),
+      async () => {
+        expect((await post('/requests', leave())).body.status).toBe('UNCLEAR');
+        expect((await post('/sync')).body.ok).toBe(false);
+      },
+    ),
+  );
 });
 
 it('never says that less than nothing is left', async () => {
@@ -244,12 +252,12 @@ it('takes an empty HR_URL for none', async () => {
 });
 
 describe('an HR system that is odd in one place', () => {
-  /** A stand-in for the HR system. `answer` gets the reference or, for balances, nothing. */
-  async function withHr(
+  /** `answer` gets the reference or, for balances, nothing. */
+  const withHr = (
     answer: (reference?: string) => unknown,
     run: () => Promise<void>,
-  ) {
-    const odd = createServer((req, res) => {
+  ) =>
+    withServer((req, res) => {
       let text = '';
       req.on('data', (part) => (text += part));
       req.on('end', () => {
@@ -258,17 +266,7 @@ describe('an HR system that is odd in one place', () => {
         if (reply === undefined) return res.writeHead(500).end();
         res.end(JSON.stringify(reply));
       });
-    });
-    await new Promise<void>((done) => odd.listen(0, '127.0.0.1', done));
-    const { port } = odd.address() as AddressInfo;
-    process.env.HR_URL = `http://127.0.0.1:${port}/`;
-    try {
-      await run();
-    } finally {
-      odd.closeAllConnections();
-      odd.close();
-    }
-  }
+    }, run);
 
   it('one request it never answers does not hold up the others', async () => {
     await hr('down');

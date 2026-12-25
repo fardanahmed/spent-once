@@ -1,4 +1,5 @@
 import {
+  isISO8601,
   IsNumber,
   IsString,
   IsUUID,
@@ -6,28 +7,23 @@ import {
   MaxLength,
   Min,
   MinLength,
-  registerDecorator,
+  ValidateBy,
 } from 'class-validator';
 
 const DAY_MS = 86_400_000;
 
-function IsDay() {
-  return (target: object, propertyName: string) =>
-    registerDecorator({
-      name: 'isDay',
-      target: target.constructor,
-      propertyName,
-      options: { message: `${propertyName} must be a real date, YYYY-MM-DD` },
-      validator: {
-        // Date.parse turns 30 February into March, so compare it with itself.
-        validate: (value: unknown) =>
-          typeof value === 'string' &&
-          /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-          !Number.isNaN(Date.parse(value)) &&
-          new Date(value).toISOString().startsWith(value),
-      },
-    });
-}
+const IsDay = () =>
+  ValidateBy({
+    name: 'isDay',
+    validator: {
+      validate: (value) =>
+        typeof value === 'string' &&
+        /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+        // Strict is what refuses 30 February.
+        isISO8601(value, { strict: true }),
+      defaultMessage: () => '$property must be a real date, YYYY-MM-DD',
+    },
+  });
 
 export class CreateRequestDto {
   @IsUUID()
