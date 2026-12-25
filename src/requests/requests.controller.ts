@@ -8,6 +8,7 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { EmployeeFilter } from '../employee-filter';
 import { CreateRequestDto } from './create-request.dto';
 import { RequestsService } from './requests.service';
 
@@ -27,10 +28,8 @@ export class RequestsController {
   }
 
   @Get()
-  list(@Query('employeeId') employeeId?: string) {
-    return this.requests.list(
-      typeof employeeId === 'string' ? employeeId : undefined,
-    );
+  list(@Query() { employeeId }: EmployeeFilter) {
+    return this.requests.list(employeeId);
   }
 
   @Get(':id')

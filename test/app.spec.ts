@@ -416,6 +416,14 @@ describe('what comes in', () => {
     expect((await call('/requests?employeeId=sana')).body).toEqual([]);
   });
 
+  it.each(['?employeeId=amir&employeeId=sana', '?employeeid=amir'])(
+    'refuses the filter %s instead of showing everybody',
+    async (filter) => {
+      expect((await call(`/requests${filter}`)).status).toBe(400);
+      expect((await call(`/balances${filter}`)).status).toBe(400);
+    },
+  );
+
   it('answers 404 for a request nobody made', async () => {
     expect((await call(`/requests/${randomUUID()}`)).status).toBe(404);
   });
