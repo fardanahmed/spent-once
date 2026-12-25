@@ -27,8 +27,9 @@
   color-scheme: only light;
   --ground: #f3f5ea;
   --ink: #17300f;
-  --lime: #c9f23e;
-  --rim: #7a9712;
+  --lime: #c9f23e; /* the one loud colour: the main button and nothing else */
+  --ticket: #fffefa;
+  --rim: #2f4a1f;
   --condensed: 'Barlow Condensed', Bahnschrift, 'Arial Narrow', sans-serif;
   --ease: cubic-bezier(0.3, 0, 0.2, 1);
   --side: 3.5rem;
@@ -120,7 +121,7 @@ h1 {
 #why b {
   margin-right: 0.4rem;
   padding: 0.06rem 0.5rem;
-  background: var(--lime);
+  background: var(--ticket);
   box-shadow: 0 0 0 1px var(--rim);
 }
 
@@ -140,7 +141,7 @@ h1 {
 .half {
   min-width: 0;
   padding: 1.1rem 2.5rem;
-  background: var(--lime);
+  background: var(--ticket);
 }
 .ours .half,
 .theirs .half {
@@ -396,15 +397,14 @@ h1 {
 }
 .btn.fill {
   padding: 0.9rem 1.5rem;
-  background: var(--ink);
-  color: #fff;
+  background: var(--lime);
   font-size: 1.25rem;
 }
 .btn:hover:enabled {
   background: #fff;
 }
 .btn.fill:hover:enabled {
-  background: #2a4b1f;
+  background: #dcf87c;
 }
 .btn:active:enabled {
   transform: translateY(2px);
