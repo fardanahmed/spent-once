@@ -73,7 +73,7 @@ Only the nightly sync has a time of day. It runs at 2 in the server's zone, whic
 npm test
 ```
 
-41 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
+54 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, ten different requests for the same dates, a crash between saving and asking, and a sync that runs while an answer is missing. They run on every change.
 
 `npm run demo:build` builds the browser version into `site/`, and `npm run demo:check` walks through it in a real browser, at desktop and phone size, with an accessibility check. CI does both, publishes the result and then walks through the published page.
 
