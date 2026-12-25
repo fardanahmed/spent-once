@@ -1,7 +1,7 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
-import { createServer, Server } from 'node:http';
+import { createServer, RequestListener, ServerResponse } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { DataSource } from 'typeorm';
 
@@ -56,6 +56,20 @@ const hrBook = async () => (await call('/demo-hr/state')).body;
 const available = async (employeeId = 'amir') =>
   (await call(`/balances?employeeId=${employeeId}`)).body[0];
 
+/** Puts another server in the place of the pretend HR system. */
+async function withServer(answer: RequestListener, run: () => Promise<void>) {
+  const server = createServer(answer);
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  process.env.HR_URL = `http://127.0.0.1:${port}/`;
+  try {
+    await run();
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+}
+
 describe('a normal day', () => {
   it('approves, and both books show the same days', async () => {
     const { status, body } = await post('/requests', leave());
@@ -92,7 +106,7 @@ describe('the HR system books the days, then hangs up', () => {
     await hr('hangs-up');
     const sent = leave();
     const { body } = await post('/requests', sent);
-    expect(body.status).toBe('UNCLEAR');
+    expect(body).toMatchObject({ status: 'UNCLEAR', settledAt: null });
     expect(await available()).toMatchObject({ available: 10, waiting: 2 });
 
     await hr('answers');
@@ -178,15 +192,21 @@ describe('other bad days', () => {
     expect((await available('sana')).waiting).toBe(0);
   });
 
-  it('picks up a request that a crash left behind', async () => {
-    const id = randomUUID();
-    await app.get(DataSource).query(
-      `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
-       VALUES (?, 'amir', 'lahore', '2027-03-01', '2027-03-01', 1, ?)`,
-      [id, Date.now() - 300_000],
-    );
+  it('picks up a request that a crash left behind, but none that is still on its way', async () => {
+    const saved = (id: string, age: number) =>
+      app.get(DataSource).query(
+        `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
+         VALUES (?, 'amir', 'lahore', '2027-03-01', '2027-03-01', 1, ?)`,
+        [id, Date.now() - age],
+      );
+    const [crashed, onItsWay] = [randomUUID(), randomUUID()];
+    await saved(crashed, 300_000);
+    await saved(onItsWay, 1000);
     await app.get(RequestsService).settleOpen();
-    expect((await call(`/requests/${id}`)).body.status).toBe('APPROVED');
+    const status = async (id: string) =>
+      (await call(`/requests/${id}`)).body.status;
+    expect(await status(crashed)).toBe('APPROVED');
+    expect(await status(onItsWay)).toBe('PENDING');
   });
 
   it('keeps the old balances when a sync fails, and records it', async () => {
@@ -204,21 +224,27 @@ describe('other bad days', () => {
     ['"fine" without saying it was booked', 200, '{"ok":true}'],
     ['nothing at all', 200, 'null'],
     ['a refusal without a reason', 422, '{}'],
-  ])('does not guess when the answer is %s', async (_, code, text) => {
-    const strange: Server = createServer((_req, res) =>
-      res.writeHead(code).end(text),
-    );
-    await new Promise<void>((done) => strange.listen(0, '127.0.0.1', done));
-    const { port } = strange.address() as AddressInfo;
-    process.env.HR_URL = `http://127.0.0.1:${port}`;
-    try {
-      expect((await post('/requests', leave())).body.status).toBe('UNCLEAR');
-      expect((await post('/sync')).body.ok).toBe(false);
-    } finally {
-      strange.closeAllConnections();
-      strange.close();
-    }
-  });
+    ['"booked" with a server error', 500, '{"booked":true}'],
+    ['a reason with a server error', 500, '{"reason":"Out of memory"}'],
+    [
+      'balances with a server error',
+      500,
+      '[{"employeeId":"amir","locationId":"lahore","days":1}]',
+    ],
+    [
+      'a balance that is no number',
+      200,
+      '[{"employeeId":"amir","locationId":"lahore","days":"1"}]',
+    ],
+  ])('does not guess when the answer is %s', (_, code, text) =>
+    withServer(
+      (_req, res) => res.writeHead(code).end(text),
+      async () => {
+        expect((await post('/requests', leave())).body.status).toBe('UNCLEAR');
+        expect((await post('/sync')).body.ok).toBe(false);
+      },
+    ),
+  );
 });
 
 it('never says that less than nothing is left', async () => {
@@ -244,12 +270,12 @@ it('takes an empty HR_URL for none', async () => {
 });
 
 describe('an HR system that is odd in one place', () => {
-  /** A stand-in for the HR system. `answer` gets the reference or, for balances, nothing. */
-  async function withHr(
+  /** `answer` gets the reference or, for balances, nothing. */
+  const withHr = (
     answer: (reference?: string) => unknown,
     run: () => Promise<void>,
-  ) {
-    const odd = createServer((req, res) => {
+  ) =>
+    withServer((req, res) => {
       let text = '';
       req.on('data', (part) => (text += part));
       req.on('end', () => {
@@ -258,17 +284,7 @@ describe('an HR system that is odd in one place', () => {
         if (reply === undefined) return res.writeHead(500).end();
         res.end(JSON.stringify(reply));
       });
-    });
-    await new Promise<void>((done) => odd.listen(0, '127.0.0.1', done));
-    const { port } = odd.address() as AddressInfo;
-    process.env.HR_URL = `http://127.0.0.1:${port}/`;
-    try {
-      await run();
-    } finally {
-      odd.closeAllConnections();
-      odd.close();
-    }
-  }
+    }, run);
 
   it('one request it never answers does not hold up the others', async () => {
     await hr('down');
@@ -280,8 +296,9 @@ describe('an HR system that is odd in one place', () => {
       (reference) =>
         reference === stuck.id ? undefined : { booked: true, reason: null },
       async () => {
-        await post('/requests/settle');
-        await post('/requests/settle');
+        // The first round stops at the one without an answer, the second starts with the other.
+        expect((await post('/requests/settle')).body.settled).toBe(0);
+        expect((await post('/requests/settle')).body.settled).toBe(1);
         const { body } = await call('/requests');
         expect(body.map((r: any) => [r.id, r.status])).toEqual([
           [fine.id, 'APPROVED'],
@@ -289,6 +306,50 @@ describe('an HR system that is odd in one place', () => {
         ]);
       },
     );
+  });
+
+  it('is not asked about a refused request again, also when other leave has its dates now', async () => {
+    const refused = leave({
+      employeeId: 'sana',
+      endDate: '2027-03-09',
+      days: 5,
+    });
+    await post('/requests', refused);
+    await post('/requests', leave({ employeeId: 'sana' }));
+    const asked: unknown[] = [];
+    await withHr(
+      (reference) => {
+        asked.push(reference);
+        return { booked: true };
+      },
+      async () => {
+        const again = await post('/requests', refused);
+        expect(again.body.status).toBe('REJECTED');
+      },
+    );
+    expect(asked).toEqual([]);
+  });
+
+  it('does not forget a booking that is made while a sync runs', async () => {
+    let answerSync = () => {};
+    let syncArrived = () => {};
+    const arrived = new Promise<void>((resolve) => (syncArrived = resolve));
+    await withServer(
+      (req, res) => {
+        if (req.url !== '/balances') return res.end('{"booked":true}');
+        const before = [{ employeeId: 'amir', locationId: 'lahore', days: 12 }];
+        answerSync = () => res.end(JSON.stringify(before));
+        syncArrived();
+      },
+      async () => {
+        const sync = post('/sync');
+        await Promise.race([arrived, sync]);
+        await post('/requests', leave());
+        answerSync();
+        expect((await sync).body.ok).toBe(true);
+      },
+    );
+    expect((await available()).available).toBe(10);
   });
 
   it('forgets the balance of someone who left', async () => {
@@ -336,6 +397,26 @@ describe('everything at once', () => {
     expect((await hrBook()).balances[0].days).toBe(10);
   });
 
+  it('an answer that got lost cannot undo one that arrived', async () => {
+    await hr('down');
+    const sent = leave();
+    await post('/requests', sent);
+    const asked: ServerResponse[] = [];
+    await withServer(
+      (req, res) => {
+        if (req.url === '/balances') return res.end('[]');
+        asked.push(res);
+        if (asked.length < 2) return;
+        asked[0].end('{"booked":true}');
+        setTimeout(() => asked[1].destroy(), 100);
+      },
+      async () => {
+        await Promise.all([post('/requests/settle'), post('/requests/settle')]);
+      },
+    );
+    expect((await call(`/requests/${sent.id}`)).body.status).toBe('APPROVED');
+  });
+
   it('two checks at the same moment settle a request once', async () => {
     await hr('hangs-up');
     await post('/requests', leave());
@@ -348,20 +429,48 @@ describe('everything at once', () => {
 
 describe('what comes in', () => {
   it.each([
-    ['no id', { id: undefined }],
-    ['an id that is not a UUID', { id: '1' }],
-    ['no name', { employeeId: '' }],
-    ['30 February', { startDate: '2027-02-30' }],
-    ['a time in the date', { startDate: '2027-03-01T00:00:00Z' }],
-    ['an end before the start', { endDate: '2027-02-01' }],
-    ['more days than the calendar has', { days: 3 }],
-    ['a third of a day', { days: 0.33 }],
-    ['zero days', { days: 0 }],
-    ['days as text', { days: '2' }],
-    ['a field we do not know', { status: 'APPROVED' }],
-  ])('refuses %s', async (_, over) => {
-    expect((await post('/requests', leave(over))).status).toBe(400);
+    ['no id', { id: undefined }, 'id must be a UUID'],
+    ['an id that is not a UUID', { id: '1' }, 'id must be a UUID'],
+    ['no name', { employeeId: '' }, 'employeeId must be longer'],
+    ['a page of name', { employeeId: 'x'.repeat(101) }, 'must be shorter'],
+    ['30 February', { startDate: '2027-02-30' }, 'must be a real date'],
+    ['a time', { startDate: '2027-03-01T00:00:00Z' }, 'must be a real date'],
+    ['an end before the start', { endDate: '2027-02-01' }, 'is before the'],
+    ['more days than the calendar has', { days: 3 }, '3 days of leave in 2'],
+    ['a third of a day', { days: 1.33 }, 'Days come in halves'],
+    ['zero days', { days: 0 }, 'must not be less than 0.5'],
+    ['over a year', { endDate: '2029-01-01', days: 367 }, 'greater than 366'],
+    ['days as text', { days: '2' }, 'days must be a number'],
+    ['a field we do not know', { status: 'APPROVED' }, 'should not exist'],
+  ])('refuses %s and says why', async (_, over, reason) => {
+    const { status, body } = await post('/requests', leave(over));
+    expect(status).toBe(400);
+    expect(String(body.message)).toContain(reason);
     expect((await call('/requests')).body).toHaveLength(0);
+  });
+
+  it('refuses leave that shares a day with other leave of the same person', async () => {
+    await post('/requests', leave());
+    const status = async (startDate: string, endDate: string, over = {}) =>
+      (await post('/requests', leave({ startDate, endDate, days: 1, ...over })))
+        .status;
+    expect(await status('2027-02-28', '2027-03-01')).toBe(409);
+    expect(await status('2027-03-02', '2027-03-03')).toBe(409);
+    expect(await status('2027-03-03', '2027-03-04')).toBe(201);
+    const sana = { employeeId: 'sana' };
+    expect(await status('2027-03-01', '2027-03-02', sana)).toBe(201);
+  });
+
+  it('shows the newest 100 requests and the last 30 syncs', async () => {
+    await app.get(DataSource).query(
+      `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
+       SELECT value, 'amir', 'lahore', '2027-03-01', '2027-03-01', 1, value
+       FROM json_each(?)`,
+      [JSON.stringify(Array.from({ length: 101 }, (_, i) => i))],
+    );
+    for (let i = 0; i < 30; i++) await post('/sync');
+    expect((await call('/requests')).body).toHaveLength(100);
+    expect((await call('/sync')).body).toHaveLength(30);
   });
 
   it('takes half a day', async () => {
@@ -393,6 +502,14 @@ describe('what comes in', () => {
     expect(body.map((r: any) => r.id)).toEqual([second.id, first.id]);
     expect((await call('/requests?employeeId=sana')).body).toEqual([]);
   });
+
+  it.each(['?employeeId=amir&employeeId=sana', '?employeeid=amir'])(
+    'refuses the filter %s instead of showing everybody',
+    async (filter) => {
+      expect((await call(`/requests${filter}`)).status).toBe(400);
+      expect((await call(`/balances${filter}`)).status).toBe(400);
+    },
+  );
 
   it('answers 404 for a request nobody made', async () => {
     expect((await call(`/requests/${randomUUID()}`)).status).toBe(404);

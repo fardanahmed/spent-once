@@ -48,30 +48,28 @@ export class RequestsService {
     return isNew ? this.ask(request) : request;
   }
 
-  /** One statement, so two overlapping requests at the same moment cannot both get in. */
+  /**
+   * One statement, so two overlapping requests at the same moment cannot both get in.
+   * False when nothing was saved: the id is here already, or the dates are taken.
+   */
   private async save(dto: CreateRequestDto): Promise<boolean> {
-    try {
-      await this.requests.query(
-        `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
-         SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
-           SELECT 1 FROM requests WHERE id != ? AND employeeId = ?
-           AND status != 'REJECTED' AND startDate <= ? AND endDate >= ?)`,
-        [
-          dto.id,
-          ...FIELDS.map((field) => dto[field]),
-          Date.now(),
-          dto.id,
-          dto.employeeId,
-          dto.endDate,
-          dto.startDate,
-        ],
-      );
-      return true;
-    } catch (error) {
-      // The same id is already here: this is somebody pressing send again.
-      if (String(error).includes('UNIQUE constraint failed')) return false;
-      throw error;
-    }
+    const saved: unknown[] = await this.requests.query(
+      `INSERT INTO requests (id, employeeId, locationId, startDate, endDate, days, createdAt)
+       SELECT ?, ?, ?, ?, ?, ?, ? WHERE NOT EXISTS (
+         SELECT 1 FROM requests WHERE id != ? AND employeeId = ?
+         AND status != 'REJECTED' AND startDate <= ? AND endDate >= ?)
+       ON CONFLICT (id) DO NOTHING RETURNING id`,
+      [
+        dto.id,
+        ...FIELDS.map((field) => dto[field]),
+        Date.now(),
+        dto.id,
+        dto.employeeId,
+        dto.endDate,
+        dto.startDate,
+      ],
+    );
+    return saved.length > 0;
   }
 
   /**

@@ -7,12 +7,10 @@
   "license": "MIT",
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
-    "start": "nest start",
+    "format": "prettier --write \"{src,test}/**/*.ts\" \"{demo,public}/**/*.{js,mjs,css}\" public/index.html",
+    "start": "node dist/main",
     "start:dev": "nest start --watch",
-    "start:prod": "node dist/main",
     "lint": "eslint \"{src,test}/**/*.ts\"",
-    "lint:fix": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
     "demo": "npm run build && node dist/main",
     "demo:build": "nest build && node demo/build.mjs",
@@ -33,10 +31,8 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@eslint/eslintrc": "^3.2.0",
     "@eslint/js": "^9.18.0",
     "@nestjs/cli": "^11.0.0",
-    "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.0.1",
     "@sqlite.org/sqlite-wasm": "^3.55.0-build1",
     "@types/express": "^5.0.0",
@@ -47,7 +43,6 @@
     "eslint-config-prettier": "^10.0.1",
     "eslint-plugin-prettier": "^5.2.2",
     "events": "^3.3.0",
-    "globals": "^17.0.0",
     "jest": "^30.0.0",
     "playwright": "^1.66.1",
     "prettier": "^3.4.2",
@@ -57,19 +52,9 @@
     "unenv": "^1.10.0"
   },
   "jest": {
-    "moduleFileExtensions": [
-      "js",
-      "json",
-      "ts"
-    ],
-    "testRegex": "\\.spec\\.ts$",
-    "modulePathIgnorePatterns": [
-      "<rootDir>/dist"
-    ],
     "transform": {
       "^.+\\.ts$": "ts-jest"
-    },
-    "testEnvironment": "node"
+    }
   },
   "engines": {
     "node": ">=22"

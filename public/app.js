@@ -1,5 +1,4 @@
 const $ = (id) => document.getElementById(id);
-const START = { 'amir lahore': 12, 'sana lahore': 4, 'sana dubai': 9 };
 const LINE = {
   answers: 'Connected',
   'hangs-up': 'Books, then hangs up',
@@ -94,19 +93,20 @@ async function refresh() {
   const ours = balances.find(mine);
   const theirs = hr.balances.find(mine);
   if (!ours || !theirs) return;
+  const bookings = hr.bookings.filter(mine);
+  const total = bookings.reduce((sum, { days }) => sum + days, theirs.days);
 
   $('ours-left').textContent = ours.available;
-  boxes($('ours-days'), ours.available, ours.waiting, START[$('who').value]);
+  boxes($('ours-days'), ours.available, ours.waiting, total);
   $('ours-note').textContent = ours.waiting
     ? `${days(ours.waiting)} held until we know.`
     : ours.available === theirs.days
       ? 'The books agree.'
       : 'Updated by the next sync.';
   $('hr-left').textContent = theirs.days;
-  boxes($('hr-days'), theirs.days, 0, START[$('who').value]);
-  const booked = hr.bookings.filter(mine).length;
+  boxes($('hr-days'), theirs.days, 0, total);
   $('hr-note').textContent =
-    `${booked || 'No'} ${booked === 1 ? 'booking' : 'bookings'}.`;
+    `${bookings.length || 'No'} ${bookings.length === 1 ? 'booking' : 'bookings'}.`;
 
   document.querySelector(`[name=mode][value=${hr.mode}]`).checked = true;
   $('line').className = hr.mode === 'answers' ? 'line' : 'line broken';

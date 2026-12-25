@@ -1,20 +1,13 @@
 import { Body, Controller, Get, HttpCode, Post, Res } from '@nestjs/common';
 import { IsIn } from 'class-validator';
 import type { Response } from 'express';
-import type { HrBalance } from './hr-client';
+import type { Booking, HrBalance } from './hr-client';
 
 const MODES = ['answers', 'hangs-up', 'slow', 'down'] as const;
 
 class ModeDto {
   @IsIn(MODES)
   mode: (typeof MODES)[number];
-}
-
-class BookingDto {
-  reference: string;
-  employeeId: string;
-  locationId: string;
-  days: number;
 }
 
 const START: HrBalance[] = [
@@ -28,7 +21,7 @@ const START: HrBalance[] = [
 export class DemoHrController {
   private mode: ModeDto['mode'] = 'answers';
   private balances = structuredClone(START);
-  private bookings = new Map<string, BookingDto>();
+  private bookings = new Map<string, Booking>();
 
   @Get('balances')
   getBalances(@Res() res: Response) {
@@ -53,8 +46,7 @@ export class DemoHrController {
   }
 
   @Post('bookings')
-  async book(@Body() body: Record<string, unknown>, @Res() res: Response) {
-    const booking = body as unknown as BookingDto;
+  async book(@Body() booking: Booking, @Res() res: Response) {
     if (this.mode === 'down') return res.destroy();
     const reason = this.write(booking);
     if (this.mode === 'hangs-up') return res.destroy();
@@ -64,7 +56,7 @@ export class DemoHrController {
       : res.status(201).json({ booked: true });
   }
 
-  private write(booking: BookingDto): string | undefined {
+  private write(booking: Booking): string | undefined {
     if (this.bookings.has(booking.reference)) return;
     const row = this.balances.find(
       (b) =>
