@@ -155,8 +155,8 @@ await writeFile(
   put(
     put(
       page.replace(
-        'Start the demo',
-        `Start the demo, about ${Math.round(size / 1e6)} MB`,
+        /(?=<div>\s*<p id="message")/,
+        `<p id="size">Loads about ${Math.round(size / 1e6)} MB</p>`,
       ),
       '<script src="app.js"',
       head,

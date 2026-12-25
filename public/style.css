@@ -128,7 +128,7 @@ h1 {
 .ticket {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 13rem minmax(0, 1fr);
-  margin-top: 1rem;
+  margin-top: 2.25rem;
   transition: grid-template-columns 0.5s var(--ease);
 }
 .cut {

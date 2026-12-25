@@ -170,7 +170,8 @@ async function walk(width, height) {
 
   // Who presses nothing sees how it ends, and loads nothing big.
   await page.goto(address);
-  await says('#next:enabled', /Start the demo, about \d MB/);
+  await says('#next:enabled', 'Start the demo');
+  await says('#size', /^Loads about \d MB$/);
   await says('#sent', 'No answer, so Amir sent it 4 times');
   await says('#booked', '1 booking');
   await says('.left >> nth=0', '10 of 12 days left. 2 are set aside');
@@ -196,6 +197,7 @@ async function walk(width, height) {
     `${width}: ready after ${((Date.now() - started) / 1000).toFixed(1)} s`,
   );
   const afterLoading = seen.requests.length;
+  assert.ok(await page.locator('#size').isHidden());
   const labels = await page.evaluate(() => window.labels);
   assert.ok(labels.some((label) => /^Loading, [1-9]\d?%$/.test(label)));
 
@@ -252,7 +254,7 @@ async function walk(width, height) {
   await says('.left >> nth=1', '8 of 12 days left.');
 
   // An approved request that is sent again takes nothing more.
-  await page.getByText('Try other ways the HR system can fail').click();
+  await page.getByText('Change what the HR system does').click();
   await page.getByRole('button', { name: 'Send it again' }).press('Enter');
   await says('#sent', 'Amir sent it 2 times');
   await says('#again:focus', 'Send it again');
@@ -263,12 +265,16 @@ async function walk(width, height) {
 
   // Down: nothing is booked, and that is not clear here either.
   await page.getByRole('button', { name: 'Ask for other leave' }).click();
+  // The choices stand above the form, and the keyboard is on them.
+  await says('.more:has(:checked:focus) + .ticket h2', 'Ask for leave');
   await look('form');
   await page.getByLabel('Is down').check();
   const ask = page.getByRole('button', { name: 'Ask for leave' });
   await ask.click();
-  await says('#message', 'The answer got lost. The days are held here');
-  await says('#why', /Not clear yet\s+Asked (once|2 times)\./);
+  // Nothing was sent, so no answer got lost.
+  await says('#message', 'The HR system is down. The 2 days are held');
+  assert.ok(await page.locator('#why').isHidden());
+  await says('.ticket + .more', 'Change what the HR system does');
   await says('#line', 'No connection to the HR system');
   assert.ok(await page.locator('.theirs').isHidden());
   assert.equal(
@@ -280,7 +286,6 @@ async function walk(width, height) {
   );
   await page.getByRole('button', { name: 'Ask the HR system again' }).click();
   await says('#message', 'Still no answer.');
-  await says('#why', /Asked [23] times\./);
   assert.equal((await books(page)).booked, 2);
   await look('down');
   await next.click();
@@ -293,6 +298,8 @@ async function walk(width, height) {
   await page.getByLabel('Answers too late').check();
   await ask.click();
   await says('[data-ours=held] #line', 'booked, then answered too late');
+  await says('#message', 'The answer got lost. The days are held here');
+  await says('#why', /Not clear yet\s+Asked (once|2 times)\./);
   await says('.ours .who', 'Sana’s request, 2 days');
   await says('.left >> nth=1', '7 of 9 days left.');
 
@@ -300,8 +307,11 @@ async function walk(width, height) {
   await page.getByRole('button', { name: 'Ask for other leave' }).click();
   await page.getByLabel('Answers', { exact: true }).check();
   await page.getByLabel('Who').selectOption('sana lahore');
-  await page.getByLabel('Last day').fill('2031-01-31');
-  await page.getByRole('spinbutton', { name: 'Days' }).fill('5');
+  // Monday to the Friday after. The form counts the working days.
+  await page.getByLabel('Last day').fill('2031-01-17');
+  await page.getByLabel('First day').fill('2031-01-06');
+  const days = page.getByRole('spinbutton', { name: 'Days' });
+  assert.equal(await days.inputValue(), '10');
   await ask.click();
   await says('#message', 'Turned down: Only 4 days left.');
   await says('#line', 'The HR system said no');
@@ -394,10 +404,10 @@ async function early() {
     await route.continue();
   });
   await page.goto(address, { waitUntil: 'commit' });
-  await says('#next:disabled', 'Start the demo, about');
+  await says('#next:disabled', 'Start the demo');
   await says('.ours .who', 'Amir’s request, 2 days');
   release();
-  await says('#next:enabled', 'Start the demo, about');
+  await says('#next:enabled', 'Start the demo');
   assert.deepEqual(seen.problems, []);
   await page.context().close();
 }
@@ -452,7 +462,7 @@ async function careless() {
   // Missing in older browsers, and wherever the page is opened over http in the home network.
   await page.addInitScript(() => delete Crypto.prototype.randomUUID);
   await start(page);
-  await page.getByText('Try other ways the HR system can fail').click();
+  await page.getByText('Change what the HR system does').click();
   await page.getByRole('button', { name: 'Ask for other leave' }).click();
   const ask = page.getByRole('button', { name: 'Ask for leave' });
   const before = (await books(page)).requests.length;
@@ -477,10 +487,11 @@ async function careless() {
 
   await page.getByLabel('Answers', { exact: true }).check();
   await page.getByLabel('First day').fill(day(30));
-  await page.getByRole('spinbutton', { name: 'Days' }).fill('1');
+  // The number is a proposal. Somebody may work on that day, or on half of it.
+  await page.getByRole('spinbutton', { name: 'Days' }).fill('0.5');
   await ask.click();
   await says('#message', 'Approved. Booked at the first try.');
-  await says('.ours .who', 'Amir’s request, 1 day');
+  await says('.ours .who', 'Amir’s request, 0.5 days');
   await look('narrow');
   assert.deepEqual(seen.problems, []);
   await page.context().close();
@@ -495,7 +506,7 @@ async function large(width, height) {
   await page.locator('#next').click();
   await says('#message', 'Sent 4 times, booked once.');
   await look('large-answered');
-  await page.getByText('Try other ways the HR system can fail').click();
+  await page.getByText('Change what the HR system does').click();
   await page.getByRole('button', { name: 'Ask for other leave' }).click();
   await look('large-form');
   await page.context().close();

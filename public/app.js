@@ -55,7 +55,8 @@ async function call(path, body) {
 function say(text, quiet = false) {
   $('message').textContent = text;
   $('message').classList.toggle('quiet', quiet);
-  $('why').hidden = quiet || request?.status !== 'UNCLEAR';
+  $('why').hidden =
+    quiet || request?.status !== 'UNCLEAR' || failure === 'down';
 }
 
 const make = (tag, text) =>
@@ -137,6 +138,11 @@ function draw() {
       : `${bookings.length ? plural(bookings.length, 'booking') : 'No bookings'}.`;
 
   document.querySelector(`[name=mode][value=${hr.mode}]`).checked = true;
+  // What the HR system does is chosen before the leave, so with a form it stands above it.
+  const ticket = document.querySelector('.ticket');
+  const choicesFirst = ticket.previousElementSibling === $('choices');
+  if (side === 'none' && !choicesFirst) ticket.before($('choices'));
+  if (side !== 'none' && choicesFirst) ticket.after($('choices'));
   $('settle').hidden = side !== 'held';
   $('again').hidden = side === 'none' || side === 'refused';
   $('other').hidden = $('next').hidden = side === 'none';
@@ -181,7 +187,9 @@ function news() {
   if (status === 'PENDING') return ['Waiting for the HR system.'];
   if (status === 'UNCLEAR')
     return [
-      'The answer got lost. The days are held here until the HR system says what it did.',
+      failure === 'down'
+        ? `The HR system is down. The ${request.days === 1 ? 'day is' : `${request.days} days are`} held, and Spent Once keeps asking.`
+        : 'The answer got lost. The days are held here until the HR system says what it did.',
       playing,
     ];
   return [
@@ -230,7 +238,7 @@ const canPlay = () =>
 async function start() {
   say('Starting the service.', true);
   await refresh();
-  $('modes').closest('details').hidden = false;
+  $('choices').hidden = false;
   // The service asks again by itself every 30 seconds. Show it when it does.
   setInterval(
     () =>
@@ -320,8 +328,9 @@ $('other').onclick = () =>
     request = undefined;
     fill(nextDates($('who').value.split(' ')[0]));
     await refresh();
+    $('choices').open = true;
     say('Choose what the HR system does, then ask for leave.');
-  }).then(() => $('who').focus());
+  }).then(() => document.querySelector('[name=mode]:checked').focus());
 
 $('ask').onsubmit = (event) => {
   event.preventDefault();
@@ -356,6 +365,14 @@ function nextDates(person) {
   return { startDate: iso(first), endDate: iso(first + DAY), days: 2 };
 }
 
+/** Monday to Friday. Only a proposal: holidays and half days are for the person to know. */
+function workingDays(first, last) {
+  let days = 0;
+  for (let day = Date.parse(first); day <= Date.parse(last); day += DAY)
+    if (new Date(day).getUTCDay() % 6) days++;
+  return days;
+}
+
 const amirs = () => ({
   id: newId(),
   employeeId: 'amir',
@@ -375,6 +392,12 @@ for (const id of ['start', 'end']) {
   $(id).min = `${year - 1}-01-01`;
   $(id).max = `${year + 5}-12-31`;
 }
+
+$('start').oninput = $('end').oninput = () => {
+  if (!$('start').validity.valid || !$('end').validity.valid) return;
+  const days = workingDays($('start').value, $('end').value);
+  if (days) $('days').value = days;
+};
 
 // The page opens with the end of the story, so nobody has to press anything to see it.
 request = { ...amirs(), status: 'UNCLEAR' };

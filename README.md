@@ -23,7 +23,7 @@ Call that an error, and the employee sends the request again and loses the days 
 
 ## Try it
 
-**[Open the demo](https://fardanahmed.github.io/spent-once/)**, nothing to install. The ticket shows what happened: the HR system booked, the answer got lost, and Amir sent his request four times. Start the demo and let the HR system answer. Under "Try other ways the HR system can fail" it can also be down or answer too late.
+**[Open the demo](https://fardanahmed.github.io/spent-once/)**, nothing to install. The ticket shows what happened: the HR system booked, the answer got lost, and Amir sent his request four times. Start the demo and let the HR system answer. Under "Change what the HR system does" it can also be down or answer too late.
 
 It is this service, not a copy: the compiled code from `src/` runs in your browser, on PostgreSQL as WebAssembly ([PGlite](https://pglite.dev)). That is about 8 MB, and it is only loaded when you press the button. Two things differ from a server. The service and the pretend HR system talk inside the page, so there is no real network between them. And a reload starts over. [demo/](demo) has the few pieces that stand in for Node.
 

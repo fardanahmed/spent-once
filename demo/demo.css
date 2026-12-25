@@ -161,11 +161,6 @@ section + .end {
 .end .lead {
   max-width: 32em;
 }
-.about p {
-  max-width: 30em;
-  margin-top: 0.5rem;
-  font-size: 1.125rem;
-}
 .maker {
   max-width: 44rem;
   padding-top: 1.5rem;
@@ -175,7 +170,9 @@ section + .end {
   line-height: 1.3;
 }
 .maker a:last-child {
-  display: inline-block;
+  display: block;
+  width: max-content;
+  margin-top: 0.4em;
 }
 .end footer {
   grid-column: 1 / -1;

@@ -1,6 +1,7 @@
 // The page talks to the service with fetch. Here the service is a worker in the same tab, not a server.
 // It is a big download, so it only starts with the first question.
 const next = document.getElementById('next');
+const size = document.getElementById('size');
 const waiting = new Map();
 let worker;
 let last = 0;
@@ -18,6 +19,7 @@ function start() {
     if (failed) return stop(failed);
     if (progress) return show(progress);
     next.style.minWidth = '';
+    size.hidden = true;
     waiting.get(id)(new Response(body, { status }));
     waiting.delete(id);
   };
@@ -43,7 +45,7 @@ addEventListener(
 
 function stop(reason) {
   console.error(reason ?? 'The worker did not load.');
-  next.hidden = true;
+  next.hidden = size.hidden = true;
   document.getElementById('message').textContent =
     'The demo could not start. Reload the page, or try an up-to-date browser.';
   document.getElementById('message').className = '';
