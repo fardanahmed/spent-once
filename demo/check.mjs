@@ -81,6 +81,19 @@ function unreadable() {
   return found;
 }
 
+/** What a finger can press and is lower than 44 px. */
+function tooLow() {
+  const targets =
+    'a, button, summary, select, input:not([type=radio]), label:has([type=radio])';
+  return [...document.querySelectorAll(targets)]
+    .filter((one) => one.checkVisibility())
+    .map((one) => [
+      one.textContent.trim() || one.id,
+      one.getBoundingClientRect().height,
+    ])
+    .filter(([, height]) => height > 0 && height < 43.5);
+}
+
 async function open(width, height, options, from = browser) {
   const context = await from.newContext({
     viewport: { width, height },
@@ -127,6 +140,12 @@ async function open(width, height, options, from = browser) {
       [],
       `${name} at ${width}`,
     );
+    if (width <= 640)
+      assert.deepEqual(
+        await page.evaluate(tooLow),
+        [],
+        `${name} at ${width}: too low for a finger`,
+      );
     if (values.shots)
       await page.screenshot({
         path: `${values.shots}/${name}-${width}.png`,
@@ -172,10 +191,15 @@ async function walk(width, height) {
   await page.goto(address);
   await says('#next:enabled', 'Start the demo');
   await says('#size', /^Loads about \d MB$/);
+  await says('#what', 'The HR system booked Amir’s two days off');
   await says('#sent', 'No answer, so Amir sent it 4 times');
   await says('#booked', '1 booking');
   await says('.left >> nth=0', '10 of 12 days left. 2 are set aside');
   await says('.left >> nth=1', '10 of 12 days left.');
+  assert.equal(
+    await page.locator('.about a').getAttribute('href'),
+    'https://fardanahmed.github.io/#contact',
+  );
   await look('first');
   assert.deepEqual(
     seen.requests.filter((url) => /worker|\.gz/.test(url)),
@@ -191,6 +215,15 @@ async function walk(width, height) {
       { childList: true },
     );
   });
+  // From the press on nothing above the ticket may move it. Somebody reads it.
+  await page.locator('.ours').evaluate((half) => {
+    window.tops = new Set();
+    const watch = () => {
+      window.tops.add(half.offsetTop);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
   const started = Date.now();
   await press(page);
   console.log(
@@ -200,6 +233,7 @@ async function walk(width, height) {
   assert.ok(await page.locator('#size').isHidden());
   const labels = await page.evaluate(() => window.labels);
   assert.ok(labels.some((label) => /^Loading, [1-9]\d?%$/.test(label)));
+  await says('#what', 'The demo is running.');
 
   // It starts as one ticket, both halves alike.
   await says('[data-ours=whole] #ours-note', 'Both sides agree.');
@@ -210,15 +244,6 @@ async function walk(width, height) {
     .evaluateAll((halves) => halves.map((half) => half.offsetHeight));
   if (width > 960) assert.equal(ours, theirs, 'the halves differ in height');
   assert.equal(await page.locator('.ticket .stamp:visible').count(), 0);
-  // Nothing above the ticket may push it down while somebody reads it.
-  await page.locator('.ours').evaluate((half) => {
-    window.tops = new Set();
-    const watch = () => {
-      window.tops.add(half.offsetTop);
-      requestAnimationFrame(watch);
-    };
-    watch();
-  });
 
   // It tears: booked over there, and no answer here.
   await says('[data-ours=held] #line', 'booked, then stopped answering');
@@ -298,6 +323,9 @@ async function walk(width, height) {
   assert.ok(await page.locator('#why').isHidden());
   assert.ok(await page.locator('#hour').isHidden());
   await look('person');
+  // Asked again and still down. That is a warning in the console, not an error of the page.
+  await page.getByRole('button', { name: 'Ask the HR system again' }).click();
+  await says('#message', 'Still no answer.');
   await next.click();
   await says('#message', 'is approved. Sent once, booked once.');
   await says('#booked', '1 booking');
@@ -378,6 +406,70 @@ async function calm() {
   );
   assert.deepEqual(await books(page), { requests: ['UNCLEAR'], booked: 1 });
   await page.context().close();
+}
+
+/** The real letters come after the first picture of the page. Says how far it jumps when they do. */
+async function still(width, { blocked = false } = {}) {
+  // As a phone draws it, with three dots to the pixel.
+  const { page, says } = await open(width, 844, { deviceScaleFactor: 3 });
+  // The request number is random and letters differ in width. B is the widest.
+  await page.addInitScript(
+    () => (crypto.getRandomValues = (bytes) => bytes.fill(0xbb)),
+  );
+  let send;
+  const held = new Promise((done) => (send = done));
+  await page.route('**/*.woff2', async (route) => {
+    await held;
+    await (blocked ? route.abort() : route.continue());
+  });
+  await page.goto(address, { waitUntil: 'commit' });
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint').length,
+  );
+  send();
+  await page.waitForLoadState();
+  await says('.ours .number', 'Request BBBB');
+  const jump = await page.evaluate(async () => {
+    await document.fonts.ready;
+    let sum = 0;
+    const moved = [];
+    new PerformanceObserver((list) => {
+      for (const { value, sources } of list.getEntries()) {
+        sum += value;
+        for (const { node, previousRect, currentRect } of sources)
+          moved.push(
+            `${node?.className || node?.nodeName} from ${previousRect.y} to ${currentRect.y}, height ${previousRect.height} to ${currentRect.height}`,
+          );
+      }
+    }).observe({ type: 'layout-shift', buffered: true });
+    await new Promise((done) => setTimeout(done, 500));
+    const missing = [...document.fonts]
+      .filter((font) => !font.family.includes('stand-in'))
+      .filter((font) => font.status !== 'loaded')
+      .map((font) => `${font.family} ${font.weight}`);
+    return { sum, moved, missing };
+  });
+  await page.context().close();
+  // Without them nothing moves, and nothing is measured.
+  assert.deepEqual(jump.missing, [], `the fonts did not load at ${width}`);
+  return jump;
+}
+
+async function steady() {
+  const jumps = [];
+  let worst = 0;
+  for (let width = 320; width <= 460; width++) {
+    const { sum, moved } = await still(width);
+    worst = Math.max(worst, sum);
+    if (sum >= 0.05) jumps.push(`${width}: ${sum} ${moved.join('; ')}`);
+  }
+  assert.deepEqual(jumps, [], 'the page jumps when the fonts arrive');
+  console.log(`320 to 460 wide: the worst jump is ${worst.toFixed(3)}`);
+  // The check has to fail when the fonts never come.
+  await assert.rejects(still(390, { blocked: true }), (error) => {
+    console.log(`Fonts blocked: ${error.message.split('\n')[0]}`);
+    return error.message.startsWith('the fonts did not load');
+  });
 }
 
 /** The service is gone for a moment. Afterwards every button works again. */
@@ -471,7 +563,17 @@ async function careless() {
   const { page, seen, says, look } = await open(280, 653);
   // Missing in older browsers, and wherever the page is opened over http in the home network.
   await page.addInitScript(() => delete Crypto.prototype.randomUUID);
-  await start(page);
+  await page.goto(address);
+  const room = () =>
+    page.locator('#what').evaluate(async (line) => {
+      await document.fonts.ready;
+      return line.offsetHeight;
+    });
+  const reserved = await room();
+  await press(page);
+  // The words need a row less now, and the ticket stands right under them.
+  await says('#what', 'The demo is running.');
+  assert.equal(await room(), reserved, 'the line above the ticket shrinks');
   await page.getByText('Change what the HR system does').click();
   await page.getByRole('button', { name: 'Ask for other leave' }).click();
   const ask = page.getByRole('button', { name: 'Ask for leave' });
@@ -484,6 +586,14 @@ async function careless() {
   await ask.click();
   assert.equal(await page.locator('#start:invalid').count(), 1);
   assert.equal(await page.getByLabel('Last day').inputValue(), '9999-12-31');
+  // Past the form the service refuses it as well, and it names the same days as the form.
+  const { min, max } = await page.locator('#start').evaluate((field) => {
+    field.form.noValidate = true;
+    return { min: field.min, max: field.max };
+  });
+  await ask.click();
+  await says('#message', `a real date from ${min} to ${max}`);
+  await page.locator('#ask').evaluate((form) => (form.noValidate = false));
   assert.equal((await books(page)).requests.length, before);
 
   // What the service refuses is said in its words, and the form stays as it is.
@@ -528,6 +638,7 @@ try {
   await elsewhere(firefox);
   await elsewhere(webkit);
   await calm();
+  await steady();
   await hiccup();
   await early();
   await broken();

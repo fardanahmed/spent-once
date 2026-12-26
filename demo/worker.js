@@ -69,7 +69,7 @@ const starting = (async () => {
   const app = configure(
     await NestFactory.create(AppModule, new ExpressAdapter(), {
       abortOnError: false,
-      logger: { log() {}, warn: console.info, error: console.error },
+      logger: { log() {}, warn: console.warn, error: console.error },
     }),
   );
   app.disable('etag');

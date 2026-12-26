@@ -43,7 +43,7 @@ docker compose up        # http://localhost:3000
 
 Here the two talk over real HTTP. The pretend HR system forgets everything when it stops, and so does this database.
 
-Without Docker you need Node 22.15 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
+Without Docker you need Node 22.19 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
 
 ## When the HR system goes quiet, somebody hears it
 
@@ -113,7 +113,7 @@ Set `HR_URL`, and the pretend one is gone, together with the page that plays wit
 
 ## Days and time zones
 
-A day is a date on the calendar, like `2027-03-01`, without a time or a zone. It means that day at the employee's location. The service never asks what day it is today, so a server in another zone changes nothing. Past dates are allowed.
+A day is a date on the calendar, like `2027-03-01`, without a time or a zone. It means that day at the employee's location. The service never asks what day it is today, so a server in another zone changes nothing, except in the hours around New Year. It only asks which year it is: it takes new leave from last year to five years ahead, as the form does, because 1900 or 2072 is a slip.
 
 Only the nightly sync has a time of day. It runs at 2 in the server's zone, which you can set with `TZ`.
 
@@ -123,7 +123,7 @@ Only the nightly sync has a time of day. It runs at 2 in the server's zone, whic
 npm test
 ```
 
-65 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
+68 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
 
 They need no database: without one they use the PostgreSQL of the demo. That one has a single connection, so two tests are skipped: ten requests arrive while other leave on the same dates is half saved. To run them too, set `TEST_DATABASE_URL` to a PostgreSQL database that may be emptied. CI runs both ways on every change.
 

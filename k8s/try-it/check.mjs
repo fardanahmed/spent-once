@@ -102,13 +102,16 @@ async function update() {
   return { took, fewest };
 }
 
+// The service takes leave from last year to five years ahead.
+const next = new Date().getFullYear() + 1;
+
 /** Everybody asks for one day after the other, with a pause in between. */
 const asking = (people, from, count, pause, lost) =>
   Promise.all(
     people.map(async ({ employeeId, locationId }) => {
       for (let i = from; i < from + count; i++) {
         await sleep(Math.random() * pause);
-        const day = `2027-03-${String(i + 1).padStart(2, '0')}`;
+        const day = `${next}-03-${String(i + 1).padStart(2, '0')}`;
         const id = randomUUID();
         const request = {
           id,

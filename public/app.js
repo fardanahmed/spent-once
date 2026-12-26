@@ -255,6 +255,13 @@ const canPlay = () =>
 async function start() {
   say('Starting the service.', true);
   await refresh();
+  // Shorter words in the same room, so the ticket stays where it is.
+  const { height } = $('what').getBoundingClientRect();
+  $('what').style.minHeight = `${height}px`;
+  $('what').replaceChildren(
+    make('b', 'The demo is running.'),
+    ' What you see now is the real app.',
+  );
   $('choices').hidden = false;
   // The service asks again by itself every 30 seconds. Show it when it does.
   setInterval(
@@ -408,7 +415,7 @@ function fill({ startDate, endDate, days }) {
   $('days').value = days;
 }
 
-// Wide enough for any real leave. It is here for slips like 2072 or 20277.
+// Wide enough for any real leave. It is here for slips like 2072 or 20277. The service takes the same days.
 const year = new Date().getFullYear();
 for (const id of ['start', 'end']) {
   $(id).min = `${year - 1}-01-01`;

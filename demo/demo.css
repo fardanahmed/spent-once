@@ -215,8 +215,24 @@ section + .end {
   }
 }
 @media (max-width: 40em) {
+  /* Beside the button on any phone, its words wrapping there if they must. On a row
+     of its own it moved the ticket, when the font arrived and again after the start. */
+  #size {
+    flex: 1 1 5em;
+    font-size: 0.9375rem;
+  }
   section + section {
     padding-block: 3.25rem;
+  }
+  /* A finger needs 44 px. In px: large letters are big enough already. */
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .maker a {
+    display: inline-block;
+    line-height: max(44px, 1.3em);
   }
   .lead {
     font-size: 1.1875rem;
