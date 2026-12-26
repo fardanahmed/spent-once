@@ -298,6 +298,9 @@ async function walk(width, height) {
   assert.ok(await page.locator('#why').isHidden());
   assert.ok(await page.locator('#hour').isHidden());
   await look('person');
+  // Asked again and still down. That is a warning in the console, not an error of the page.
+  await page.getByRole('button', { name: 'Ask the HR system again' }).click();
+  await says('#message', 'Still no answer.');
   await next.click();
   await says('#message', 'is approved. Sent once, booked once.');
   await says('#booked', '1 booking');

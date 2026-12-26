@@ -99,11 +99,11 @@ export class RequestsService {
       // fetch only says that it failed. Why is one step further down.
       const { cause } = error as { cause?: { message: string; code?: string } };
       const why = cause ? cause.message || cause.code : String(error);
-      if (request.needsPerson)
-        this.logger.error(
-          `No answer for ${id} for over an hour, a person has to look: ${why}`,
-        );
-      else this.logger.warn(`No clear answer for ${id}: ${why}`);
+      this.logger.warn(
+        request.needsPerson
+          ? `No answer for ${id} for over an hour, a person has to look: ${why}`
+          : `No clear answer for ${id}: ${why}`,
+      );
     }
     countCall(status, start);
 
