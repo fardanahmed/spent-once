@@ -54,11 +54,13 @@ docker compose --env-file alarm/on.env down            # stops it again
 
 <img src="docs/alarm.png" alt="The dashboard during the outage. One person is waiting, and since when. The alarm &quot;No clear answer from the HR system&quot; is on. Below: one request without an answer, the calls to the HR system by answer, and the warnings from the log.">
 
-That starts the same service with a [dashboard](http://localhost:3001/d/spent-once) and two alarms. The first time, it downloads about 1 GB. Open http://localhost:3000, choose "Is down" under "Change what the HR system does", and ask for leave. After about two minutes this line appears in the window where you typed the command:
+That starts the same service with a [dashboard](http://localhost:3001/d/spent-once) and two alarms. The first time, it downloads about 1 GB. Open http://localhost:3000 and press "Start the demo": the HR system books the days and stops answering. After about two minutes this line appears in the window where you typed the command:
 
 > ALARM: No clear answer from the HR system. 1 person waits for an answer, the first for 2m 4s. Next step: call whoever runs the HR system. Nobody has to send a request again.
 
-Let the HR system answer, and the alarm goes away by itself. One lost answer is no alarm, because the service asks again within 30 seconds. After an hour without an answer comes the second alarm, "A person has to look". The button "Let an hour pass" shows it.
+One lost answer is no alarm, because the service asks again within 30 seconds. The second alarm, "A person has to look", comes after an hour. To see it now, press "Let an hour pass" under "Change what the HR system does". Then press "Let the HR system answer", and both alarms go away.
+
+In a real outage nobody has to press anything. The service keeps asking, and the alarm goes with the last answer. After more than an hour that can take up to another hour, because old requests are asked about once an hour.
 
 Open a warning on the dashboard and click its trace. It shows that try: the call to the HR system and what the database did. Every try carries the request's id. In Grafana, under Explore and Tempo, `{ span.leave_request.id = "the id" }` lists them all.
 

@@ -1,5 +1,6 @@
 // Switches the HR system off and waits for the alarm, then on again and waits for the all clear.
 //
+//   docker compose --env-file alarm/on.env down
 //   docker compose --env-file alarm/on.env up --build --detach
 //   node alarm/check.mjs [--picture=dashboard.png]
 import assert from 'node:assert/strict';

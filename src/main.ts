@@ -4,6 +4,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'node:path';
 import { AppModule } from './app.module';
 import { BalancesService } from './balances/balances.service';
+import { RequestsService } from './requests/requests.service';
 
 export function configure(app: NestExpressApplication) {
   app.useGlobalPipes(
@@ -20,5 +21,7 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   await configure(app).listen(process.env.PORT ?? 3000);
   await app.get(BalancesService).sync();
+  // Whoever still waits from before the stop is asked about now, not at the next full hour.
+  await app.get(RequestsService).settleOpen();
 }
 if (require.main === module) void bootstrap();

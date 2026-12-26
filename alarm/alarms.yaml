@@ -9,7 +9,7 @@ groups:
       - uid: no-clear-answer
         title: No clear answer from the HR system
         # One lost answer is no alarm: the app asks again within 30 seconds.
-        # Two minutes, because a request that a crash left behind takes up to 95 seconds by itself.
+        # Two minutes, because a request that a short crash left behind takes up to 95 seconds by itself.
         condition: alarm
         data:
           - refId: wait
