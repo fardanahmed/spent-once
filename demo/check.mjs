@@ -526,6 +526,14 @@ async function careless() {
   await ask.click();
   assert.equal(await page.locator('#start:invalid').count(), 1);
   assert.equal(await page.getByLabel('Last day').inputValue(), '9999-12-31');
+  // Past the form the service refuses it as well, and it names the same days as the form.
+  const { min, max } = await page.locator('#start').evaluate((field) => {
+    field.form.noValidate = true;
+    return { min: field.min, max: field.max };
+  });
+  await ask.click();
+  await says('#message', `a real date from ${min} to ${max}`);
+  await page.locator('#ask').evaluate((form) => (form.noValidate = false));
   assert.equal((await books(page)).requests.length, before);
 
   // What the service refuses is said in its words, and the form stays as it is.

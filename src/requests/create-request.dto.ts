@@ -17,6 +17,12 @@ const DAY_MS = 86_400_000;
 export const IsPlainText = () =>
   NotContains('\0', { message: '$property must be text' });
 
+/** Wide enough for any real leave. The form has the same days (public/app.js), and demo/check.mjs compares the two. */
+const range = () => {
+  const year = new Date().getFullYear();
+  return { first: `${year - 1}-01-01`, last: `${year + 5}-12-31` };
+};
+
 const IsDay = () =>
   ValidateBy({
     name: 'isDay',
@@ -25,8 +31,11 @@ const IsDay = () =>
         typeof value === 'string' &&
         /^\d{4}-\d{2}-\d{2}$/.test(value) &&
         // Strict is what refuses 30 February.
-        isISO8601(value, { strict: true }),
-      defaultMessage: () => '$property must be a real date, YYYY-MM-DD',
+        isISO8601(value, { strict: true }) &&
+        value >= range().first &&
+        value <= range().last,
+      defaultMessage: () =>
+        `$property must be a real date from ${range().first} to ${range().last}`,
     },
   });
 

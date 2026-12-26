@@ -35,6 +35,8 @@ async function json(address, body) {
   return response.json();
 }
 const hr = (mode) => json(`${APP}/demo-hr/mode`, { mode });
+// The service takes leave from last year to five years ahead.
+const next = new Date().getFullYear() + 1;
 const ask = (startDate) =>
   json(`${APP}/requests`, {
     id: randomUUID(),
@@ -90,7 +92,7 @@ if (only !== 'minutes') await hour();
 async function minutes() {
   console.log('\nOne lost answer.');
   await hr('hangs-up');
-  const once = await ask('2027-02-01');
+  const once = await ask(`${next}-02-01`);
   assert.equal(once.status, 'UNCLEAR');
   await hr('answers');
   await until('settled by the next try', 40, approved(once.id));
@@ -99,7 +101,7 @@ async function minutes() {
     '\nThe HR system books a day, the answer gets lost, and it stays off.',
   );
   await hr('hangs-up');
-  const lost = await ask('2027-03-01');
+  const lost = await ask(`${next}-03-01`);
   assert.equal(lost.status, 'UNCLEAR');
   await hr('down');
   const text = await until('the first alarm', 240, line('ALARM'));
@@ -185,7 +187,7 @@ async function minutes() {
 async function hour() {
   console.log('\nThe HR system is off for an hour.');
   await hr('down');
-  const old = await ask('2027-03-02');
+  const old = await ask(`${next}-03-02`);
   await json(`${APP}/demo-hr/hour`, {});
   // A second copy of the service, that asks the same HR system.
   execFileSync(

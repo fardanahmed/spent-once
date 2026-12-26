@@ -22,6 +22,10 @@ import tables from '../src/database';
 import { RequestsService } from '../src/requests/requests.service';
 import { configure, stop } from '../src/main';
 
+// The service takes leave from last year to five years ahead, so these dates go along with the clock.
+const year = new Date().getFullYear();
+const next = year + 1;
+
 let app: NestExpressApplication;
 let base: string;
 
@@ -67,8 +71,8 @@ const leave = (over: object = {}) => ({
   id: randomUUID(),
   employeeId: 'amir',
   locationId: 'lahore',
-  startDate: '2027-03-01',
-  endDate: '2027-03-02',
+  startDate: `${next}-03-01`,
+  endDate: `${next}-03-02`,
   days: 2,
   ...over,
 });
@@ -117,7 +121,7 @@ describe('a normal day', () => {
   it('passes on the reason when the HR system says no', async () => {
     const { body } = await post(
       '/requests',
-      leave({ employeeId: 'sana', endDate: '2027-03-09', days: 5 }),
+      leave({ employeeId: 'sana', endDate: `${next}-03-09`, days: 5 }),
     );
     expect(body).toMatchObject({
       status: 'REJECTED',
@@ -204,7 +208,10 @@ describe('other bad days', () => {
     expect((await post('/requests', first)).body.status).toBe('UNCLEAR');
     expect((await hrBook()).bookings).toHaveLength(0);
     await hr('slow');
-    const second = leave({ startDate: '2027-04-01', endDate: '2027-04-02' });
+    const second = leave({
+      startDate: `${next}-04-01`,
+      endDate: `${next}-04-02`,
+    });
     expect((await post('/requests', second)).body.status).toBe('UNCLEAR');
 
     await hr('answers');
@@ -217,7 +224,7 @@ describe('other bad days', () => {
     await hr('down');
     const sent = leave({
       employeeId: 'sana',
-      endDate: '2027-03-09',
+      endDate: `${next}-03-09`,
       days: 5,
     });
     await post('/requests', sent);
@@ -231,7 +238,7 @@ describe('other bad days', () => {
     await hr('hangs-up');
     const [old, young] = [
       leave(),
-      leave({ startDate: '2027-04-01', endDate: '2027-04-02' }),
+      leave({ startDate: `${next}-04-01`, endDate: `${next}-04-02` }),
     ];
     await post('/requests', old);
     const get = async (id: string) => (await call(`/requests/${id}`)).body;
@@ -282,7 +289,7 @@ describe('other bad days', () => {
     await post('/demo-hr/hour');
     await post(
       '/requests',
-      leave({ startDate: '2027-04-01', endDate: '2027-04-02' }),
+      leave({ startDate: `${next}-04-01`, endDate: `${next}-04-02` }),
     );
     await post('/requests', leave({ employeeId: 'sana' }));
     // A crash left this one behind.
@@ -310,8 +317,8 @@ describe('other bad days', () => {
         [id, day, Date.now() - age],
       );
     const [crashed, onItsWay] = [randomUUID(), randomUUID()];
-    await saved(crashed, '2027-03-01', 300_000);
-    await saved(onItsWay, '2027-03-02', 1000);
+    await saved(crashed, `${next}-03-01`, 300_000);
+    await saved(onItsWay, `${next}-03-02`, 1000);
     await app.get(RequestsService).settleOpen();
     const status = async (id: string) =>
       (await call(`/requests/${id}`)).body.status;
@@ -368,8 +375,8 @@ it('never says that less than nothing is left', async () => {
     await post(
       '/requests',
       leave({
-        startDate: `2027-${month}-01`,
-        endDate: `2027-${month}-05`,
+        startDate: `${next}-${month}-01`,
+        endDate: `${next}-${month}-05`,
         days: 5,
       }),
     );
@@ -404,7 +411,10 @@ describe('an HR system that is odd in one place', () => {
   it('one request it never answers does not hold up the others', async () => {
     await hr('down');
     const stuck = leave();
-    const fine = leave({ startDate: '2027-04-01', endDate: '2027-04-02' });
+    const fine = leave({
+      startDate: `${next}-04-01`,
+      endDate: `${next}-04-02`,
+    });
     await post('/requests', stuck);
     await post('/requests', fine);
     await withHr(
@@ -427,7 +437,7 @@ describe('an HR system that is odd in one place', () => {
   it('is not asked about a refused request again, also when other leave has its dates now', async () => {
     const refused = leave({
       employeeId: 'sana',
-      endDate: '2027-03-09',
+      endDate: `${next}-03-09`,
       days: 5,
     });
     await post('/requests', refused);
@@ -524,7 +534,7 @@ describe('everything at once', () => {
       await other.query('BEGIN');
       await other.query(
         `INSERT INTO requests (id, "employeeId", "locationId", "startDate", "endDate", days, "createdAt")
-         VALUES ('other', 'amir', 'lahore', '2027-03-02', '2027-03-03', 2, 0)`,
+         VALUES ('other', 'amir', 'lahore', '${next}-03-02', '${next}-03-03', 2, 0)`,
       );
       let answered = 0;
       const sent = Array.from({ length: 10 }, async () => {
@@ -585,14 +595,16 @@ describe('what comes in', () => {
     ['no name', { employeeId: '' }, 'employeeId must be longer'],
     ['a page of name', { employeeId: 'x'.repeat(101) }, 'must be shorter'],
     ['a zero byte', { employeeId: 'amir\0' }, 'employeeId must be text'],
-    ['30 February', { startDate: '2027-02-30' }, 'must be a real date'],
+    ['30 February', { startDate: `${next}-02-30` }, 'must be a real date'],
     ['the year 0', { startDate: '0000-03-01' }, 'must be a real date'],
-    ['a time', { startDate: '2027-03-01T00:00:00Z' }, 'must be a real date'],
-    ['an end before the start', { endDate: '2027-02-01' }, 'is before the'],
+    ['two years ago', { startDate: `${year - 2}-12-31` }, `from ${year - 1}`],
+    ['six years ahead', { endDate: `${year + 6}-01-01` }, `to ${year + 5}`],
+    ['a time', { startDate: `${next}-03-01T00:00:00Z` }, 'must be a real date'],
+    ['an end before the start', { endDate: `${next}-02-01` }, 'is before the'],
     ['more days than the calendar has', { days: 3 }, '3 days of leave in 2'],
     ['a third of a day', { days: 1.33 }, 'Days come in halves'],
     ['zero days', { days: 0 }, 'must not be less than 0.5'],
-    ['over a year', { endDate: '2029-01-01', days: 367 }, 'greater than 366'],
+    ['over a year', { endDate: `${next + 2}-01-01`, days: 367 }, 'than 366'],
     ['days as text', { days: '2' }, 'days must be a number'],
     ['a field we do not know', { status: 'APPROVED' }, 'should not exist'],
   ])('refuses %s and says why', async (_, over, reason) => {
@@ -602,22 +614,29 @@ describe('what comes in', () => {
     expect((await call('/requests')).body).toHaveLength(0);
   });
 
+  it('takes the first day of last year and the last one five years ahead', async () => {
+    for (const day of [`${year - 1}-01-01`, `${year + 5}-12-31`]) {
+      const sent = leave({ startDate: day, endDate: day, days: 1 });
+      expect((await post('/requests', sent)).status).toBe(201);
+    }
+  });
+
   it('refuses leave that shares a day with other leave of the same person', async () => {
     await post('/requests', leave());
     const status = async (startDate: string, endDate: string, over = {}) =>
       (await post('/requests', leave({ startDate, endDate, days: 1, ...over })))
         .status;
-    expect(await status('2027-02-28', '2027-03-01')).toBe(409);
-    expect(await status('2027-03-02', '2027-03-03')).toBe(409);
-    expect(await status('2027-03-03', '2027-03-04')).toBe(201);
+    expect(await status(`${next}-02-28`, `${next}-03-01`)).toBe(409);
+    expect(await status(`${next}-03-02`, `${next}-03-03`)).toBe(409);
+    expect(await status(`${next}-03-03`, `${next}-03-04`)).toBe(201);
     const sana = { employeeId: 'sana' };
-    expect(await status('2027-03-01', '2027-03-02', sana)).toBe(201);
+    expect(await status(`${next}-03-01`, `${next}-03-02`, sana)).toBe(201);
   });
 
   it('shows the newest 100 requests and the last 30 syncs', async () => {
     await tables.query(
       `INSERT INTO requests (id, "employeeId", "locationId", "startDate", "endDate", days, "createdAt")
-       SELECT i, 'amir', 'lahore', date '2027-03-01' + i, date '2027-03-01' + i, 1, i
+       SELECT i, 'amir', 'lahore', date '${next}-03-01' + i, date '${next}-03-01' + i, 1, i
        FROM generate_series(1, 101) AS i`,
     );
     for (let i = 0; i < 30; i++) await post('/sync');
@@ -626,7 +645,7 @@ describe('what comes in', () => {
   });
 
   it('takes half a day', async () => {
-    const half = leave({ endDate: '2027-03-01', days: 0.5 });
+    const half = leave({ endDate: `${next}-03-01`, days: 0.5 });
     expect((await post('/requests', half)).body.status).toBe('APPROVED');
     expect((await available()).available).toBe(11.5);
   });
@@ -639,7 +658,7 @@ describe('what comes in', () => {
   });
 
   it('lets someone ask again after a no', async () => {
-    const wanted = { employeeId: 'sana', endDate: '2027-03-09' };
+    const wanted = { employeeId: 'sana', endDate: `${next}-03-09` };
     await post('/requests', leave({ ...wanted, days: 5 }));
     const second = await post('/requests', leave({ ...wanted, days: 4 }));
     expect(second.body.status).toBe('APPROVED');
@@ -647,7 +666,10 @@ describe('what comes in', () => {
 
   it('lists the newest request first', async () => {
     const first = leave();
-    const second = leave({ startDate: '2027-04-01', endDate: '2027-04-02' });
+    const second = leave({
+      startDate: `${next}-04-01`,
+      endDate: `${next}-04-02`,
+    });
     await post('/requests', first);
     await post('/requests', second);
     const { body } = await call('/requests');

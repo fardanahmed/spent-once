@@ -408,7 +408,7 @@ function fill({ startDate, endDate, days }) {
   $('days').value = days;
 }
 
-// Wide enough for any real leave. It is here for slips like 2072 or 20277.
+// Wide enough for any real leave. It is here for slips like 2072 or 20277. The service takes the same days.
 const year = new Date().getFullYear();
 for (const id of ['start', 'end']) {
   $(id).min = `${year - 1}-01-01`;
