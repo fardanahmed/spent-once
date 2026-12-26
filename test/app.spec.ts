@@ -713,6 +713,7 @@ it('finishes what has begun when it is told to stop, and then lets go of the sen
   expect(late.headers.connection).toBe('close');
   // The HR system took too long. That is known here only because nobody cut the request off.
   expect((await answer).json.status).toBe('UNCLEAR');
+  expect((await answer).headers.connection).toBe('close');
   const last = await send(busy, 'GET', `/requests/${sent.id}`);
   expect(last.json.id).toBe(sent.id);
   expect(last.headers.connection).toBe('close');
