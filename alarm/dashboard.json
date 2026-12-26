@@ -396,7 +396,7 @@
     {
       "id": 6,
       "type": "logs",
-      "title": "Warnings. Open a line, and its trace shows the booking",
+      "title": "Warnings. Open a line for the trace of that try",
       "gridPos": {
         "x": 12,
         "y": 15,

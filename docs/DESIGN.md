@@ -37,6 +37,16 @@ The request is saved before the HR system hears about it. If the service stops i
 
 **An empty list of balances is a fault.** People who leave disappear from the list, so they are removed here as well. Everybody at once is more likely an error on the other side.
 
+## The alarm
+
+**Somebody has to wait for over a minute, and the last call must have got no clear answer.** The first half alone would stay on for up to an hour after a long outage, because old requests are only asked about once an hour. The second half alone would ring for a single lost answer.
+
+**Who waits is read from the database.** A counter in memory starts at 0 after a restart, while people still wait.
+
+**No number is not an all clear.** When the service stops during an outage, its numbers stop as well. The alarms then stay as they were (`KeepLast` in [alarms.yaml](../alarm/alarms.yaml)).
+
+**Each try is its own trace, and the request's id is on all of them.** The tries can be an hour apart, and one trace over such a time is hard to read.
+
 ## Looked at and left out
 
 - **A message queue.** The employee is waiting for the answer. Asking directly and repeating only what got lost is less to run.

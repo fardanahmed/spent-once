@@ -8,7 +8,7 @@ groups:
     rules:
       - uid: hr-silent
         title: The HR system doesn't answer
-        # One lost answer is no alarm: the app asks again after 30 seconds at the latest.
+        # One lost answer is no alarm: the app asks again within 30 seconds.
         # So somebody has to wait for over a minute, and the last call must have got no clear answer either.
         condition: alarm
         data:
