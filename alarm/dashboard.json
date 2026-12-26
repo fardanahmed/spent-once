@@ -185,7 +185,8 @@
             "lineWidth": 2,
             "fillOpacity": 15,
             "showPoints": "never"
-          }
+          },
+          "decimals": 0
         },
         "overrides": [
           {
@@ -254,7 +255,8 @@
             "lineWidth": 2,
             "fillOpacity": 15,
             "showPoints": "never"
-          }
+          },
+          "decimals": 0
         },
         "overrides": [
           {

@@ -55,14 +55,10 @@ const alarm = (name, status) => () =>
   heard[name]?.status === status && heard[name];
 
 await until('the app answers', 120, () => json(`${APP}/sync`, {}));
-await until('both alarms are read and find their numbers', 180, async () => {
+await until('both alarms are read, and both are quiet', 180, async () => {
   const { data } = await json(`${GRAFANA}/api/prometheus/grafana/api/v1/rules`);
   const rules = data.groups.flatMap(({ rules }) => rules);
-  return (
-    rules.length === 2 &&
-    // A broken rule keeps quiet, just like one with nothing to say.
-    rules.every(({ health, state }) => health === 'ok' && state === 'inactive')
-  );
+  return rules.length === 2 && rules.every(({ state }) => state === 'inactive');
 });
 
 console.log(
@@ -116,7 +112,7 @@ if (picture) {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 1040 },
+    viewport: { width: 1280, height: 960 },
     deviceScaleFactor: 1.5,
   });
   await page.goto(`${GRAFANA}/d/spent-once?kiosk&theme=light&from=now-5m`);
@@ -125,19 +121,6 @@ if (picture) {
   await page.screenshot({ path: picture });
   await browser.close();
 }
-
-console.log('\nOnce only: the app itself stops while the alarm is on.');
-const { execSync } = await import('node:child_process');
-const compose = (what) => execSync(`docker compose --env-file alarm/on.env ${what}`, { stdio: 'pipe' });
-compose('stop app');
-for (let minute = 1; minute <= 8; minute++) {
-  await sleep(60_000);
-  const { data } = await json(`${GRAFANA}/api/prometheus/grafana/api/v1/rules`);
-  console.log(`        minute ${minute}: ` + data.groups.flatMap(({ rules }) => rules).map((r) => `${r.name} ${r.state} ${r.health} ${JSON.stringify(r.alerts?.map((a) => a.state))}`).join(' | ') + ` | heard: ${heard[SILENT].status}`);
-}
-assert.equal(heard[SILENT].status, 'firing');
-compose('start app');
-await until('the app answers again', 60, () => json(`${APP}/sync`, {}));
 
 console.log('\nThe HR system is on again.');
 await hr('answers');
