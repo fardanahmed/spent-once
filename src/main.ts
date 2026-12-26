@@ -12,6 +12,8 @@ import { RequestsService } from './requests/requests.service';
 const running = new Set<Response>();
 
 export function configure(app: NestExpressApplication) {
+  // Said here, because stop() waits for it and Kubernetes gives 30 seconds. Node's own default may grow.
+  app.getHttpServer().keepAliveTimeout = 5000;
   app.use(({ app }: Request, res: Response, next: NextFunction) => {
     // Or a sender who keeps the connection open keeps the service from stopping.
     if (app.locals.stopping) res.set('Connection', 'close');

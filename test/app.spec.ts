@@ -621,6 +621,22 @@ describe('what comes in', () => {
     }
   });
 
+  it('gives the stored answer when old leave is sent again after New Year', async () => {
+    const sent = leave();
+    await post('/requests', sent);
+    const old = {
+      startDate: `${year - 2}-12-30`,
+      endDate: `${year - 2}-12-31`,
+    };
+    await tables.query(
+      'UPDATE requests SET "startDate" = $1, "endDate" = $2 WHERE id = $3',
+      [old.startDate, old.endDate, sent.id],
+    );
+    const again = await post('/requests', { ...sent, ...old });
+    expect(again.status).toBe(201);
+    expect(again.body).toMatchObject({ ...old, status: 'APPROVED', tries: 1 });
+  });
+
   it('refuses leave that shares a day with other leave of the same person', async () => {
     await post('/requests', leave());
     const status = async (startDate: string, endDate: string, over = {}) =>

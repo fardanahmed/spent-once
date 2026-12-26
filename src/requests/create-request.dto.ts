@@ -22,6 +22,7 @@ const range = () => {
   const year = new Date().getFullYear();
   return { first: `${year - 1}-01-01`, last: `${year + 5}-12-31` };
 };
+const realDate = () => `a real date from ${range().first} to ${range().last}`;
 
 const IsDay = () =>
   ValidateBy({
@@ -31,11 +32,8 @@ const IsDay = () =>
         typeof value === 'string' &&
         /^\d{4}-\d{2}-\d{2}$/.test(value) &&
         // Strict is what refuses 30 February.
-        isISO8601(value, { strict: true }) &&
-        value >= range().first &&
-        value <= range().last,
-      defaultMessage: () =>
-        `$property must be a real date from ${range().first} to ${range().last}`,
+        isISO8601(value, { strict: true }),
+      defaultMessage: () => `$property must be ${realDate()}`,
     },
   });
 
@@ -65,6 +63,14 @@ export class CreateRequestDto {
   @Min(0.5)
   @Max(366)
   days: number;
+}
+
+/** Only for a new request: a stored one may be sent again after New Year. */
+export function outOfRange(dto: CreateRequestDto): string | undefined {
+  const { first, last } = range();
+  for (const field of ['startDate', 'endDate'] as const)
+    if (dto[field] < first || dto[field] > last)
+      return `${field} must be ${realDate()}`;
 }
 
 /** What one field alone cannot tell. */

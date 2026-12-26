@@ -10,7 +10,11 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Between, In, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { BalancesService } from '../balances/balances.service';
 import { HrClient } from '../hr/hr-client';
-import { CreateRequestDto, problemWith } from './create-request.dto';
+import {
+  CreateRequestDto,
+  outOfRange,
+  problemWith,
+} from './create-request.dto';
 import { asOneTry, countCall, Waiting, watch } from './measure';
 import {
   OPEN,
@@ -41,7 +45,11 @@ export class RequestsService {
   }
 
   async submit(dto: CreateRequestDto): Promise<RequestEntity> {
-    const problem = problemWith(dto);
+    const wrongYear = outOfRange(dto);
+    const problem =
+      wrongYear && !(await this.requests.existsBy({ id: dto.id }))
+        ? wrongYear
+        : problemWith(dto);
     if (problem) throw new BadRequestException(problem);
     // The balance is not checked here. Ours may be old, so whether there are enough days is for the HR system to say.
 

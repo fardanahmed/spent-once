@@ -43,7 +43,7 @@ docker compose up        # http://localhost:3000
 
 Here the two talk over real HTTP. The pretend HR system forgets everything when it stops, and so does this database.
 
-Without Docker you need Node 22.15 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
+Without Docker you need Node 22.19 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
 
 ## When the HR system goes quiet, somebody hears it
 
@@ -113,7 +113,7 @@ Set `HR_URL`, and the pretend one is gone, together with the page that plays wit
 
 ## Days and time zones
 
-A day is a date on the calendar, like `2027-03-01`, without a time or a zone. It means that day at the employee's location. The service never asks what day it is today, so a server in another zone changes nothing. It only asks which year it is: it takes leave from last year to five years ahead, as the form does, because 1900 or 2072 is a slip.
+A day is a date on the calendar, like `2027-03-01`, without a time or a zone. It means that day at the employee's location. The service never asks what day it is today, so a server in another zone changes nothing, except in the hours around New Year. It only asks which year it is: it takes new leave from last year to five years ahead, as the form does, because 1900 or 2072 is a slip.
 
 Only the nightly sync has a time of day. It runs at 2 in the server's zone, which you can set with `TZ`.
 
