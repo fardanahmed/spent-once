@@ -74,7 +74,7 @@ jobs:
         if: always()
         with:
           name: dashboard
-          path: '*.png'
+          path: dashboard.png
       - if: failure()
         run: |
           curl --silent http://localhost:3001/api/prometheus/grafana/api/v1/rules

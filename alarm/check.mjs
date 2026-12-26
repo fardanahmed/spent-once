@@ -119,21 +119,6 @@ if (picture) {
   await page.getByText('People waiting').waitFor();
   await sleep(5000);
   await page.screenshot({ path: picture });
-  // Once only: from the line to the trace, by hand.
-  try {
-    await page.getByText('No clear answer for').first().click();
-    await sleep(2500);
-    await page.screenshot({ path: 'click1.png' });
-    const links = await page.locator('a,button').filter({ hasText: /trace/i }).allInnerTexts();
-    console.log('        links with trace:', JSON.stringify(links));
-    await page.locator('a,button').filter({ hasText: /^Trace: / }).first().click();
-    await sleep(9000);
-    const pages = page.context().pages();
-    console.log('        pages:', pages.length, pages.at(-1).url().slice(0, 160));
-    await pages.at(-1).screenshot({ path: 'click2.png' });
-  } catch (error) {
-    console.log('        click failed:', String(error).slice(0, 300));
-  }
   await browser.close();
 }
 
