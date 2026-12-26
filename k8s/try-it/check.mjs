@@ -210,7 +210,7 @@ console.log(
     `  ${kills} copies killed, ${lost.length} times a sender lost the line and sent again.\n` +
     `  Update in ${took} s, never fewer than ${fewest} copies, ${lostInUpdate.length} lines lost.\n` +
     `  Last answer ${waited} s after the last request. ${again} bookings were asked about more than once,` +
-    ` ${after.atOnce - before.atOnce} times by both copies at the same moment.`,
+    ` ${after.atOnce - before.atOnce} times while an earlier call was still on its way.`,
 );
 if (fewest < 2) wrong.push(`Only ${fewest} copies during the update.`);
 if (!kills || !lost.length || !again)
