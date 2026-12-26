@@ -43,7 +43,30 @@ docker compose up        # http://localhost:3000
 
 Here the two talk over real HTTP. The pretend HR system forgets everything when it stops, and so does this database.
 
-Without Docker you need Node 22 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
+Without Docker you need Node 22.15 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
+
+## When the HR system goes quiet, somebody hears it
+
+```bash
+docker compose --env-file alarm/on.env up --build
+docker compose --env-file alarm/on.env down            # stops it again
+```
+
+<img src="docs/alarm.png" alt="The dashboard during the outage. One person is waiting, and since when. The alarm &quot;No clear answer from the HR system&quot; is on. Below: one request without an answer, the calls to the HR system by answer, and the warnings from the log.">
+
+That starts the same service with a [dashboard](http://localhost:3001/d/spent-once) and two alarms. The first time, it downloads about 1 GB. Open http://localhost:3000 and press "Start the demo": the HR system books the days and stops answering. After about two minutes this line appears in the window where you typed the command:
+
+> ALARM: No clear answer from the HR system. 1 person waits for an answer, the first for 2m 4s. Next step: call whoever runs the HR system. Nobody has to send a request again.
+
+One lost answer is no alarm, because the service asks again within 30 seconds. The second alarm, "A person has to look", comes after an hour. To see it now, press "Let an hour pass" under "Change what the HR system does". Then press "Let the HR system answer", and both alarms go away.
+
+In a real outage nobody has to press anything. The service keeps asking, and the alarm goes with the last answer. After more than an hour that can take up to another hour, because old requests are asked about once an hour.
+
+Open a warning on the dashboard and click its trace. It shows that try: the call to the HR system and what the database did. Every try carries the request's id. In Grafana, under Explore and Tempo, `{ span.leave_request.id = "the id" }` lists them all.
+
+**Alarm tested in CI by switching the HR system off**, on every change ([alarm/check.mjs](alarm/check.mjs)). In three runs on 26 December 2026 the alarm came two and a quarter minutes after the HR system went off, and the all clear 22 to 33 seconds after it was back.
+
+**What this is not:** monitoring for a real service. Grafana and what it needs come in [one image made for trying things out](https://github.com/grafana/docker-otel-lgtm), and it forgets everything when it goes. No alarm tells you when Spent Once itself is down. For your own setup, set `OTEL_EXPORTER_OTLP_ENDPOINT` to your OpenTelemetry collector and take the rules from [alarm/alarms.yaml](alarm/alarms.yaml). Without that setting nothing is measured and nothing is sent.
 
 ## API
 
@@ -82,7 +105,7 @@ Only the nightly sync has a time of day. It runs at 2 in the server's zone, whic
 npm test
 ```
 
-61 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
+63 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
 
 They need no database: without one they use the PostgreSQL of the demo. That one has a single connection, so two tests are skipped: ten requests arrive while other leave on the same dates is half saved. To run them too, set `TEST_DATABASE_URL` to a PostgreSQL database that may be emptied. CI runs both ways on every change.
 
@@ -100,7 +123,7 @@ It began in May 2026 as a small exercise called Time-Off Microservice. In Decemb
 
 ## Stack
 
-TypeScript, NestJS 11, TypeORM, PostgreSQL, Jest. The page is plain HTML, CSS and JavaScript. The demo is bundled with esbuild and checked with Playwright and axe.
+TypeScript, NestJS 11, TypeORM, PostgreSQL, Jest. OpenTelemetry and Grafana for the alarm. The page is plain HTML, CSS and JavaScript. The demo is bundled with esbuild and checked with Playwright and axe.
 
 ## License
 

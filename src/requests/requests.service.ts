@@ -11,6 +11,7 @@ import { Between, In, LessThanOrEqual, MoreThan, Repository } from 'typeorm';
 import { BalancesService } from '../balances/balances.service';
 import { HrClient } from '../hr/hr-client';
 import { CreateRequestDto, problemWith } from './create-request.dto';
+import { asOneTry, countCall, Waiting, watch } from './measure';
 import {
   OPEN,
   PERSON_AFTER,
@@ -35,7 +36,9 @@ export class RequestsService {
     private readonly requests: Repository<RequestEntity>,
     private readonly hr: HrClient,
     private readonly balances: BalancesService,
-  ) {}
+  ) {
+    watch(() => this.waiting());
+  }
 
   async submit(dto: CreateRequestDto): Promise<RequestEntity> {
     const problem = problemWith(dto);
@@ -73,9 +76,14 @@ export class RequestsService {
    * Safe to repeat: the HR system gets the same reference every time, and only
    * an open request can be settled.
    */
-  private async ask(request: RequestEntity): Promise<RequestEntity> {
+  private ask(request: RequestEntity): Promise<RequestEntity> {
+    return asOneTry(request.id, () => this.askOnce(request));
+  }
+
+  private async askOnce(request: RequestEntity): Promise<RequestEntity> {
     const { id, employeeId, locationId, days } = request;
-    let status: RequestStatus;
+    const start = performance.now();
+    let status: Exclude<RequestStatus, 'PENDING'>;
     let reason: string | null = null;
     try {
       const answer = await this.hr.book({
@@ -88,12 +96,17 @@ export class RequestsService {
       if (!answer.booked) reason = answer.reason;
     } catch (error) {
       status = 'UNCLEAR';
+      // fetch only says that it failed. Why is one step further down.
+      const { cause } = error as { cause?: { message: string; code?: string } };
+      const why = cause ? cause.message || cause.code : String(error);
       if (request.needsPerson)
         this.logger.error(
-          `No answer for ${id} for over an hour, a person has to look: ${String(error)}`,
+          `No answer for ${id} for over an hour, a person has to look: ${why}`,
         );
-      else this.logger.warn(`No clear answer for ${id}: ${String(error)}`);
+      else this.logger.warn(`No clear answer for ${id}: ${why}`);
     }
+    countCall(status, start);
+
     await this.requests.update(
       { id, status: In(OPEN) },
       {
@@ -149,6 +162,20 @@ export class RequestsService {
     const request = await this.requests.findOneBy({ id });
     if (!request) throw new NotFoundException('No such request.');
     return request;
+  }
+
+  /** In numbers, for the alarm. */
+  async waiting(): Promise<Waiting> {
+    const [row] = await this.requests.query<Waiting[]>(
+      `SELECT count(*) FILTER (WHERE status = 'PENDING')::int AS pending,
+              count(*) FILTER (WHERE status = 'UNCLEAR')::int AS unclear,
+              count(DISTINCT "employeeId")::int AS people,
+              coalesce($1 - min("createdAt"), 0)::float8 / 1000 AS longest,
+              count(*) FILTER (WHERE "createdAt" <= $1 - $2)::int AS "needPerson"
+         FROM requests WHERE status = ANY($3)`,
+      [Date.now(), PERSON_AFTER, OPEN],
+    );
+    return row;
   }
 
   /** Oldest first: whoever looks starts with the one that has waited longest. */

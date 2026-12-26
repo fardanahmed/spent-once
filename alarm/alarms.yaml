@@ -1,0 +1,91 @@
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: Spent Once
+    folder: Spent Once
+    interval: 10s
+    rules:
+      - uid: no-clear-answer
+        title: No clear answer from the HR system
+        # One lost answer is no alarm: the app asks again within 30 seconds.
+        # Two minutes, because a request that a short crash left behind takes up to 95 seconds by itself.
+        condition: alarm
+        data:
+          - refId: wait
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              {
+                refId: wait,
+                instant: true,
+                expr: max(leave_requests_longest_wait_seconds),
+              }
+          - refId: people
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              {
+                refId: people,
+                instant: true,
+                expr: max(leave_requests_people_waiting),
+              }
+          - refId: alarm
+            datasourceUid: __expr__
+            model: { refId: alarm, type: math, expression: $wait > 120 }
+        annotations:
+          summary: >-
+            {{ $values.people.Value }} {{ if eq $values.people.Value 1.0 }}person waits{{ else }}people wait{{ end }}
+            for an answer, the first for {{ humanizeDuration $values.wait.Value }}.
+            Next step: call whoever runs the HR system. Nobody has to send a request again.
+        dashboardUid: spent-once
+        panelId: 3
+        # When the app itself stops, no number comes. That is not an all clear, so the alarm stays as it was.
+        noDataState: KeepLast
+        execErrState: KeepLast
+
+      - uid: needs-person
+        title: A person has to look
+        condition: alarm
+        data:
+          - refId: requests
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              {
+                refId: requests,
+                instant: true,
+                expr: max(leave_requests_need_person),
+              }
+          - refId: people
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              {
+                refId: people,
+                instant: true,
+                expr: max(leave_requests_people_waiting),
+              }
+          - refId: wait
+            relativeTimeRange: { from: 600, to: 0 }
+            datasourceUid: prometheus
+            model:
+              {
+                refId: wait,
+                instant: true,
+                expr: max(leave_requests_longest_wait_seconds),
+              }
+          - refId: alarm
+            datasourceUid: __expr__
+            model: { refId: alarm, type: math, expression: $requests > 0 }
+        annotations:
+          summary: >-
+            No answer for over an hour: {{ $values.requests.Value }}
+            {{ if eq $values.requests.Value 1.0 }}request{{ else }}requests{{ end }},
+            the first for {{ humanizeDuration $values.wait.Value }}. {{ $values.people.Value }}
+            {{ if eq $values.people.Value 1.0 }}person waits{{ else }}people wait{{ end }}.
+            Next step: open /requests/needs-person and look each id up in the HR system.
+        dashboardUid: spent-once
+        panelId: 3
+        noDataState: KeepLast
+        execErrState: KeepLast

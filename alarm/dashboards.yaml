@@ -1,0 +1,7 @@
+# Tells Grafana where dashboard.json is.
+apiVersion: 1
+providers:
+  - name: Spent Once
+    folder: Spent Once
+    options:
+      path: /otel-lgtm/spent-once

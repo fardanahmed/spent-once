@@ -7,13 +7,13 @@
   "license": "MIT",
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"{src,test}/**/*.ts\" \"{demo,public}/**/*.{js,mjs,css}\" public/index.html",
-    "start": "node dist/main",
+    "format": "prettier --write \"{src,test}/**/*.ts\" \"{demo,public,alarm}/**/*.{js,mjs,css}\" public/index.html",
+    "start": "node --require ./dist/telemetry.js dist/main",
     "migrate": "typeorm migration:run -d dist/database.js",
     "start:dev": "nest start --watch",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "demo": "npm run build && npm run migrate && node dist/main",
+    "demo": "npm run build && npm run migrate && npm start",
     "demo:build": "nest build && node demo/build.mjs",
     "demo:check": "node demo/check.mjs"
   },
@@ -23,6 +23,12 @@
     "@nestjs/platform-express": "^11.0.1",
     "@nestjs/schedule": "^6.1.3",
     "@nestjs/typeorm": "^11.0.3",
+    "@opentelemetry/api": "^1.10.0",
+    "@opentelemetry/instrumentation-http": "^0.303.0",
+    "@opentelemetry/instrumentation-nestjs-core": "^0.74.0",
+    "@opentelemetry/instrumentation-pg": "^0.80.0",
+    "@opentelemetry/instrumentation-undici": "^0.37.0",
+    "@opentelemetry/sdk-node": "^0.303.0",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
     "pg": "^8.23.1",
@@ -58,7 +64,7 @@
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22.15"
   },
   "overrides": {
     "glob": "^14.0.6",

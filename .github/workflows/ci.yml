@@ -55,6 +55,29 @@ jobs:
         with:
           path: site
 
+  # The HR system goes off, the alarm has to come. It goes on again, the alarm has to go.
+  alarm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: docker compose --env-file alarm/on.env up --build --detach
+      - run: node alarm/check.mjs --picture=dashboard.png
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dashboard
+          path: dashboard.png
+      - if: failure()
+        run: |
+          curl --silent http://localhost:3001/api/prometheus/grafana/api/v1/rules
+          docker compose --env-file alarm/on.env logs --tail 200
+
   publish:
     needs: [test, demo]
     if: github.ref == 'refs/heads/main'
