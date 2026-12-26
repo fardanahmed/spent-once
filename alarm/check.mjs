@@ -78,21 +78,6 @@ const approved = (id) => async () =>
   (await json(`${APP}/requests/${id}`)).status === 'APPROVED';
 await until('settled by the next try', 40, approved(once.id));
 
-console.log('\nOnce only: the service is away for two and a half minutes, with one request open.');
-const compose = (what) => execFileSync('docker', `compose --env-file alarm/on.env ${what}`.split(' '), { stdio: 'pipe' });
-await hr('hangs-up');
-const away = await ask('2027-04-01');
-assert.equal(away.status, 'UNCLEAR');
-compose('stop app');
-await sleep(150_000);
-compose('start app');
-await until('the service is back', 60, () => json(`${APP}/demo-hr/state`));
-await until('and the old request is settled', 60, approved(away.id));
-await sleep(45_000);
-console.log('        lines about alarms:', line('ALARM')() ?? 'none');
-assert.equal(line('ALARM')(), undefined);
-process.exit();
-
 console.log(
   '\nThe HR system books a day, the answer gets lost, and it stays off.',
 );
