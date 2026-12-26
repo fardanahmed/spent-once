@@ -1,0 +1,66 @@
+# What a real setup has already: a database and an HR system. These two forget everything when they stop.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: spent-once
+stringData:
+  DATABASE_URL: postgres://postgres@database/postgres
+  HR_URL: http://hr
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: database
+spec:
+  selector:
+    matchLabels: { app: database }
+  template:
+    metadata:
+      labels: { app: database }
+    spec:
+      containers:
+        - name: database
+          image: postgres:19-alpine
+          env:
+            - { name: POSTGRES_HOST_AUTH_METHOD, value: trust }
+          readinessProbe:
+            exec: { command: [pg_isready, -U, postgres, -h, 127.0.0.1] }
+            periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: database
+spec:
+  selector: { app: database }
+  ports:
+    - port: 5432
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hr
+spec:
+  selector:
+    matchLabels: { app: hr }
+  template:
+    metadata:
+      labels: { app: hr }
+    spec:
+      containers:
+        - name: hr
+          image: spent-once
+          imagePullPolicy: IfNotPresent
+          command: [node, k8s/try-it/hr.mjs]
+          readinessProbe:
+            httpGet: { path: /balances, port: 3000 }
+            periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hr
+spec:
+  selector: { app: hr }
+  ports:
+    - { port: 80, targetPort: 3000 }

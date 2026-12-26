@@ -1,0 +1,18 @@
+# Makes the tables, or brings them up to date. Once, before the service starts or gets a new version.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: tables
+spec:
+  # A finished job can't be changed, so it goes away and the next version can bring its own.
+  ttlSecondsAfterFinished: 300
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: tables
+          image: spent-once
+          imagePullPolicy: IfNotPresent
+          command: [npm, run, migrate]
+          envFrom:
+            - secretRef: { name: spent-once }
