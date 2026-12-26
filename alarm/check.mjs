@@ -163,11 +163,31 @@ console.log('\nOff again, and this time for an hour.');
 await hr('down');
 const old = await ask('2027-03-02');
 await json(`${APP}/demo-hr/hour`, {});
+// A second copy of the service, that asks the same HR system.
+execFileSync(
+  'docker',
+  'compose --env-file alarm/on.env run --detach --no-deps --name second --env HR_URL=http://app:3000/demo-hr app'.split(
+    ' ',
+  ),
+);
 const person = await until('the second alarm', 120, line(`ALARM: ${PERSON}`));
 console.log(`        ${person}`);
 assert.match(person, /No answer for over an hour: 1 request, .* 1 person/);
+const count = encodeURIComponent('count(leave_requests_need_person == 1)');
+await until('both copies say so, each for itself', 90, async () => {
+  const { data } = await json(
+    `${GRAFANA}/api/datasources/proxy/uid/prometheus/api/v1/query?query=${count}`,
+  );
+  return data.result[0]?.value[1] === '2';
+});
+// What it said last is still there for five minutes, and must not keep the alarm going.
+execFileSync('docker', ['kill', 'second']);
 await hr('answers');
 // By itself this comes once an hour.
 await json(`${APP}/requests/settle`, {});
-await until('all clear', 120, line(`All clear: ${PERSON}`));
+await until(
+  'all clear, although one copy died before it could say so',
+  160,
+  line(`All clear: ${PERSON}`),
+);
 assert(await approved(old.id)());

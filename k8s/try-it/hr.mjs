@@ -14,6 +14,8 @@ const onTheWay = new Map(); // Not answered yet, by reference.
 let atOnce = 0;
 
 function book({ reference, employeeId, days }) {
+  // The one thing an HR system has to do: book each reference only once.
+  if (booked.has(reference)) return;
   const row = balances.find((person) => person.employeeId === employeeId);
   if (!row) return 'No such person.';
   if (row.days < days) return `Only ${row.days} days left.`;
