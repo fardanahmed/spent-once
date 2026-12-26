@@ -399,13 +399,23 @@ async function still(width) {
   const jump = await page.evaluate(async () => {
     await document.fonts.ready;
     let sum = 0;
+    const moved = [];
     new PerformanceObserver((list) => {
-      for (const { value } of list.getEntries()) sum += value;
+      for (const { value, sources } of list.getEntries()) {
+        sum += value;
+        for (const { node, previousRect, currentRect } of sources)
+          moved.push(
+            `${node?.className || node?.nodeName} from ${previousRect.y} to ${currentRect.y}, height ${previousRect.height} to ${currentRect.height}`,
+          );
+      }
     }).observe({ type: 'layout-shift', buffered: true });
     await new Promise((done) => setTimeout(done, 500));
-    return sum;
+    return { sum, moved };
   });
-  assert.ok(jump < 0.05, `the page jumps by ${jump} at ${width}`);
+  assert.ok(
+    jump.sum < 0.05,
+    `the page jumps by ${jump.sum} at ${width}: ${jump.moved.join('; ')}`,
+  );
   await page.context().close();
 }
 
