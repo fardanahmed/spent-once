@@ -126,6 +126,19 @@ if (picture) {
   await browser.close();
 }
 
+console.log('\nOnce only: the app itself stops while the alarm is on.');
+const { execSync } = await import('node:child_process');
+const compose = (what) => execSync(`docker compose --env-file alarm/on.env ${what}`, { stdio: 'pipe' });
+compose('stop app');
+for (let minute = 1; minute <= 8; minute++) {
+  await sleep(60_000);
+  const { data } = await json(`${GRAFANA}/api/prometheus/grafana/api/v1/rules`);
+  console.log(`        minute ${minute}: ` + data.groups.flatMap(({ rules }) => rules).map((r) => `${r.name} ${r.state} ${r.health} ${JSON.stringify(r.alerts?.map((a) => a.state))}`).join(' | ') + ` | heard: ${heard[SILENT].status}`);
+}
+assert.equal(heard[SILENT].status, 'firing');
+compose('start app');
+await until('the app answers again', 60, () => json(`${APP}/sync`, {}));
+
 console.log('\nThe HR system is on again.');
 await hr('answers');
 await until('all clear, nobody did anything', 120, alarm(SILENT, 'resolved'));
