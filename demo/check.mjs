@@ -81,6 +81,19 @@ function unreadable() {
   return found;
 }
 
+/** What a finger can press and is lower than 44 px. */
+function tooLow() {
+  const targets =
+    'a, button, summary, select, input:not([type=radio]), label:has([type=radio])';
+  return [...document.querySelectorAll(targets)]
+    .filter((one) => one.checkVisibility())
+    .map((one) => [
+      one.textContent.trim() || one.id,
+      one.getBoundingClientRect().height,
+    ])
+    .filter(([, height]) => height > 0 && height < 43.5);
+}
+
 async function open(width, height, options, from = browser) {
   const context = await from.newContext({
     viewport: { width, height },
@@ -127,6 +140,12 @@ async function open(width, height, options, from = browser) {
       [],
       `${name} at ${width}`,
     );
+    if (width <= 640)
+      assert.deepEqual(
+        await page.evaluate(tooLow),
+        [],
+        `${name} at ${width}: too low for a finger`,
+      );
     if (values.shots)
       await page.screenshot({
         path: `${values.shots}/${name}-${width}.png`,
@@ -177,6 +196,10 @@ async function walk(width, height) {
   await says('#booked', '1 booking');
   await says('.left >> nth=0', '10 of 12 days left. 2 are set aside');
   await says('.left >> nth=1', '10 of 12 days left.');
+  assert.equal(
+    await page.locator('.about a').getAttribute('href'),
+    'https://fardanahmed.github.io/#contact',
+  );
   await look('first');
   assert.deepEqual(
     seen.requests.filter((url) => /worker|\.gz/.test(url)),
@@ -385,15 +408,19 @@ async function calm() {
   await page.context().close();
 }
 
-/** The real letters come after the first picture of the page. Nothing may jump when they do. */
-async function still(width) {
-  // With one dot per pixel Linux rounds every letter to a whole pixel. Phones have three.
-  const { page } = await open(width, 844, { deviceScaleFactor: 3 });
+/** The real letters come after the first picture of the page. Says how far it jumps when they do. */
+async function still(width, { blocked = false } = {}) {
+  // As a phone draws it, with three dots to the pixel.
+  const { page, says } = await open(width, 844, { deviceScaleFactor: 3 });
+  // The request number is random and letters differ in width. B is the widest.
+  await page.addInitScript(
+    () => (crypto.getRandomValues = (bytes) => bytes.fill(0xbb)),
+  );
   let send;
   const held = new Promise((done) => (send = done));
   await page.route('**/*.woff2', async (route) => {
     await held;
-    await route.continue();
+    await (blocked ? route.abort() : route.continue());
   });
   await page.goto(address, { waitUntil: 'commit' });
   await page.waitForFunction(
@@ -401,6 +428,7 @@ async function still(width) {
   );
   send();
   await page.waitForLoadState();
+  await says('.ours .number', 'Request BBBB');
   const jump = await page.evaluate(async () => {
     await document.fonts.ready;
     let sum = 0;
@@ -415,13 +443,33 @@ async function still(width) {
       }
     }).observe({ type: 'layout-shift', buffered: true });
     await new Promise((done) => setTimeout(done, 500));
-    return { sum, moved };
+    const missing = [...document.fonts]
+      .filter((font) => !font.family.includes('stand-in'))
+      .filter((font) => font.status !== 'loaded')
+      .map((font) => `${font.family} ${font.weight}`);
+    return { sum, moved, missing };
   });
-  assert.ok(
-    jump.sum < 0.05,
-    `the page jumps by ${jump.sum} at ${width}: ${jump.moved.join('; ')}`,
-  );
   await page.context().close();
+  // Without them nothing moves, and nothing is measured.
+  assert.deepEqual(jump.missing, [], `the fonts did not load at ${width}`);
+  return jump;
+}
+
+async function steady() {
+  const jumps = [];
+  let worst = 0;
+  for (let width = 320; width <= 460; width++) {
+    const { sum, moved } = await still(width);
+    worst = Math.max(worst, sum);
+    if (sum >= 0.05) jumps.push(`${width}: ${sum} ${moved.join('; ')}`);
+  }
+  assert.deepEqual(jumps, [], 'the page jumps when the fonts arrive');
+  console.log(`320 to 460 wide: the worst jump is ${worst.toFixed(3)}`);
+  // The check has to fail when the fonts never come.
+  await assert.rejects(still(390, { blocked: true }), (error) => {
+    console.log(`Fonts blocked: ${error.message.split('\n')[0]}`);
+    return error.message.startsWith('the fonts did not load');
+  });
 }
 
 /** The service is gone for a moment. Afterwards every button works again. */
@@ -590,7 +638,7 @@ try {
   await elsewhere(firefox);
   await elsewhere(webkit);
   await calm();
-  for (const width of [360, 390, 412]) await still(width);
+  await steady();
   await hiccup();
   await early();
   await broken();

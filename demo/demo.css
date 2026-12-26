@@ -218,6 +218,16 @@ section + .end {
   section + section {
     padding-block: 3.25rem;
   }
+  /* A finger needs 44 px. In px: large letters are big enough already. */
+  .links a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .maker a {
+    display: inline-block;
+    line-height: max(44px, 1.3em);
+  }
   .lead {
     font-size: 1.1875rem;
   }

@@ -23,7 +23,8 @@
   font-display: swap;
   src: url(fonts/barlowcondensed-bold.woff2) format('woff2');
 }
-/* Shown until Barlow is here. They take the same room, so nothing jumps when the letters change. */
+/* Shown until Barlow is here, sized so that Arial and Liberation Sans take about the same room.
+   Android's Roboto Bold comes out about 6 % narrower. */
 @font-face {
   font-family: 'Barlow stand-in';
   src:
@@ -619,6 +620,14 @@ input[type='radio'] {
   :root {
     /* In px: with large letters the room goes to the words. */
     --side: 18px;
+  }
+  /* A finger needs 44 px. In px: large letters are big enough already. */
+  .btn,
+  fieldset label {
+    min-height: 44px;
+  }
+  summary {
+    padding-block: 0.7rem;
   }
   body {
     font-size: 1.0625rem;
