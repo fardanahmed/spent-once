@@ -39,13 +39,15 @@ The request is saved before the HR system hears about it. If the service stops i
 
 ## The alarm
 
-**Somebody has to wait for over a minute, and the last call must have got no clear answer.** The first half alone would stay on for up to an hour after a long outage, because old requests are only asked about once an hour. The second half alone would ring for a single lost answer.
+**It rings because somebody waits, not because a call failed.** A single lost answer is settled by the next try, so nobody needs to hear of it. And when the HR system answers some requests and not others, the alarm stays on for those who still wait.
+
+**It can stay on after a long outage.** A request older than an hour is only asked about once an hour, and until then its answer is missing. `POST /requests/settle` asks at once.
 
 **Who waits is read from the database.** A counter in memory starts at 0 after a restart, while people still wait.
 
-**No number is not an all clear.** When the service stops during an outage, its numbers stop as well. The alarms then stay as they were (`KeepLast` in [alarms.yaml](../alarm/alarms.yaml)).
+**No number is not an all clear.** When the service stops during an outage, its numbers stop as well. The alarms then stay as they were (`KeepLast` in [alarms.yaml](../alarm/alarms.yaml)). Tried once, with the service stopped for eight minutes.
 
-**Each try is its own trace, and the request's id is on all of them.** The tries can be an hour apart, and one trace over such a time is hard to read.
+**The tries of one request are separate traces with the same id on them.** They can be an hour apart, and one trace over such a time is hard to read.
 
 ## Looked at and left out
 

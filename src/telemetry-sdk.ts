@@ -42,7 +42,7 @@ const sdk = new NodeSDK({
     new HttpInstrumentation(),
     new UndiciInstrumentation(),
     new NestInstrumentation(),
-    // Only inside a booking. The numbers ask the database every few seconds.
+    // Only as part of something else. The numbers ask the database every few seconds, and that is no trace of its own.
     new PgInstrumentation({ requireParentSpan: true }),
   ],
 });

@@ -1,16 +1,26 @@
 // Switches the HR system off and waits for the alarm, then on again and waits for the all clear.
 //
-//   ALARM_URL=http://host.docker.internal:9009 docker compose --env-file alarm/on.env up --detach
+//   docker compose --env-file alarm/on.env up --build --detach
 //   node alarm/check.mjs [--picture=dashboard.png]
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { heard } from './somebody.mjs';
 
 const APP = 'http://localhost:3000';
 const GRAFANA = 'http://localhost:3001';
-const SILENT = "The HR system doesn't answer";
+const UNCLEAR = 'No clear answer from the HR system';
 const PERSON = 'A person has to look';
+
+/** The line that a visitor sees, or nothing yet. */
+const line = (start) => () =>
+  execFileSync(
+    'docker',
+    'compose --env-file alarm/on.env logs --no-log-prefix somebody'.split(' '),
+    { encoding: 'utf8' },
+  )
+    .split('\n')
+    .find((text) => text.startsWith(start));
 
 async function json(address, body) {
   const response = await fetch(address, {
@@ -51,9 +61,6 @@ async function until(what, seconds, look) {
     await sleep(1000);
   }
 }
-const alarm = (name, status) => () =>
-  heard[name]?.status === status && heard[name];
-
 await until('the app answers', 120, () => json(`${APP}/sync`, {}));
 await until('both alarms are read, and both are quiet', 180, async () => {
   const { data } = await json(`${GRAFANA}/api/prometheus/grafana/api/v1/rules`);
@@ -61,15 +68,29 @@ await until('both alarms are read, and both are quiet', 180, async () => {
   return rules.length === 2 && rules.every(({ state }) => state === 'inactive');
 });
 
+console.log('\nOne lost answer.');
+await hr('hangs-up');
+const once = await ask('2027-02-01');
+assert.equal(once.status, 'UNCLEAR');
+await hr('answers');
+const approved = (id) => async () =>
+  (await json(`${APP}/requests/${id}`)).status === 'APPROVED';
+await until('settled by the next try', 40, approved(once.id));
+
 console.log(
-  '\nThe HR system books one day, but its answer gets lost. Then it is off.',
+  '\nThe HR system books a day, the answer gets lost, and it stays off.',
 );
 await hr('hangs-up');
 const lost = await ask('2027-03-01');
 assert.equal(lost.status, 'UNCLEAR');
 await hr('down');
-const { text } = await until(`alarm: ${SILENT}`, 180, alarm(SILENT, 'firing'));
-assert.match(text, /^1 person waits for an answer, the first for 1m \d+/);
+const text = await until('the first alarm', 240, line('ALARM'));
+console.log(`        ${text}`);
+// The first alarm of all, so the one lost answer before gave none.
+assert.match(
+  text,
+  /^ALARM: No clear answer from the HR system\. 1 person waits for an answer, the first for 2m \d+/,
+);
 
 console.log(
   '\nFrom the alarm to the line in the log, and from there to the booking.',
@@ -124,23 +145,28 @@ if (picture) {
 
 console.log('\nThe HR system is on again.');
 await hr('answers');
-await until('all clear, nobody did anything', 120, alarm(SILENT, 'resolved'));
-assert.equal((await json(`${APP}/requests/${lost.id}`)).status, 'APPROVED');
+await until(
+  'all clear, nobody did anything',
+  120,
+  line(`All clear: ${UNCLEAR}`),
+);
+assert(await approved(lost.id)());
 const booked = await json(`${APP}/demo-hr/state`);
-assert.equal(booked.bookings.length, 1);
-assert.equal(booked.balances[0].days, 11);
+assert.equal(booked.bookings.length, 2);
+assert.equal(booked.balances[0].days, 10);
 const here = await json(`${APP}/balances?employeeId=amir`);
-console.log(`        the day is taken once: ${JSON.stringify(here)}`);
+assert.equal(here[0].available, 10);
+console.log('        two days asked for, two days taken, here and there');
 
 console.log('\nOff again, and this time for an hour.');
 await hr('down');
 const old = await ask('2027-03-02');
 await json(`${APP}/demo-hr/hour`, {});
-const person = await until(`alarm: ${PERSON}`, 120, alarm(PERSON, 'firing'));
-assert.match(person.text, /^No answer for over an hour: 1 request, .*1 person/);
+const person = await until('the second alarm', 120, line(`ALARM: ${PERSON}`));
+console.log(`        ${person}`);
+assert.match(person, /No answer for over an hour: 1 request, .* 1 person/);
 await hr('answers');
 // By itself this comes once an hour.
 await json(`${APP}/requests/settle`, {});
-await until('all clear', 120, alarm(PERSON, 'resolved'));
-assert.equal((await json(`${APP}/requests/${old.id}`)).status, 'APPROVED');
-process.exit();
+await until('all clear', 120, line(`All clear: ${PERSON}`));
+assert(await approved(old.id)());

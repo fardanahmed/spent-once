@@ -48,22 +48,22 @@ Without Docker you need Node 22.15 or newer and an empty PostgreSQL database. Se
 ## When the HR system goes quiet, somebody hears it
 
 ```bash
-docker compose --env-file alarm/on.env up        # dashboard: http://localhost:3001/d/spent-once
+docker compose --env-file alarm/on.env up --build        # the same with "down" stops it
 ```
 
-<img src="docs/alarm.png" alt="The dashboard during the outage. One person is waiting, and since when. The alarm &quot;The HR system doesn't answer&quot; is on. Below: one request without an answer, four calls without a clear answer, and the warnings from the log.">
+<img src="docs/alarm.png" alt="The dashboard during the outage. One person is waiting, and since when. The alarm &quot;No clear answer from the HR system&quot; is on. Below: one request without an answer, the calls to the HR system by answer, and the warnings from the log.">
 
-That starts the same service with a dashboard and two alarms. The first time, it downloads about 1 GB. Open http://localhost:3000, choose "Is down" under "Change what the HR system does", and ask for leave. After about a minute the window where you typed the command says:
+That starts the same service with a [dashboard](http://localhost:3001/d/spent-once) and two alarms. The first time, it downloads about 1 GB. Open http://localhost:3000, choose "Is down" under "Change what the HR system does", and ask for leave. After about two minutes this line appears in the window where you typed the command:
 
-> ALARM: The HR system doesn't answer. 1 person waits for an answer, the first for 1m 4s. Next step: call whoever runs the HR system. Nobody has to send a request again.
+> ALARM: No clear answer from the HR system. 1 person waits for an answer, the first for 2m 4s. Next step: call whoever runs the HR system. Nobody has to send a request again.
 
-Let the HR system answer, and the alarm goes away by itself. One lost answer is no alarm, because the service asks again within 30 seconds. The second alarm, "A person has to look", comes after an hour without an answer. "Let an hour pass" on the page shows it.
+Let the HR system answer, and the alarm goes away by itself. One lost answer is no alarm, because the service asks again within 30 seconds. After an hour without an answer comes the second alarm, "A person has to look". The button "Let an hour pass" shows it.
 
-Open a warning on the dashboard, and its trace shows that try: the call to the HR system and the database. The first try also shows the request it began with. All tries carry the same id, so one search finds them.
+Open a warning on the dashboard and click its trace. It shows that try: the call to the HR system and what the database did. Every try carries the request's id. In Grafana, under Explore and Tempo, `{ span.leave_request.id = "the id" }` lists them all.
 
-**Alarm tested in CI by switching the HR system off**, on every change ([alarm/check.mjs](alarm/check.mjs)). In four runs on 26 December 2026 the alarm came 66 to 70 seconds after the HR system went off, and the all clear 16 to 35 seconds after it was back.
+**Alarm tested in CI by switching the HR system off**, on every change ([alarm/check.mjs](alarm/check.mjs)). NUMBERS
 
-**What this is not:** monitoring for a real service. Grafana and what it needs come in [one image made for trying things out](https://github.com/grafana/docker-otel-lgtm), and it forgets everything when it goes. It also doesn't tell you when Spent Once itself is down. For your own setup, set `OTEL_EXPORTER_OTLP_ENDPOINT` to your OpenTelemetry collector and take the rules from [alarm/alarms.yaml](alarm/alarms.yaml). Without it nothing is measured and nothing is sent.
+**What this is not:** monitoring for a real service. Grafana and what it needs come in [one image made for trying things out](https://github.com/grafana/docker-otel-lgtm), and it forgets everything when it goes. No alarm tells you when Spent Once itself is down. For your own setup, set `OTEL_EXPORTER_OTLP_ENDPOINT` to your OpenTelemetry collector and take the rules from [alarm/alarms.yaml](alarm/alarms.yaml). Without that setting nothing is measured and nothing is sent.
 
 ## API
 

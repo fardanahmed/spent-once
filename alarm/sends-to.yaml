@@ -1,0 +1,18 @@
+# Where the alarms go. Not for a Grafana that you already have: it replaces all notification policies there.
+apiVersion: 1
+
+contactPoints:
+  - orgId: 1
+    name: Somebody
+    receivers:
+      - uid: somebody
+        type: webhook
+        settings: { url: $ALARM_URL }
+
+policies:
+  - orgId: 1
+    receiver: Somebody
+    group_by: [alertname]
+    group_wait: 0s
+    group_interval: 10s
+    repeat_interval: 4h

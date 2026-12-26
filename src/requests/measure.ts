@@ -48,9 +48,6 @@ const calls = meter.createHistogram('hr.booking.duration', {
   // A call is given up after 2 seconds.
   advice: { explicitBucketBoundaries: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 1.9, 5] },
 });
-const silent = meter.createGauge('hr.silent', {
-  description: '1 when the last call got no clear answer',
-});
 const ANSWER = {
   APPROVED: 'booked',
   REJECTED: 'refused',
@@ -62,7 +59,6 @@ export function countCall(
   start: number,
 ) {
   calls.record((performance.now() - start) / 1000, { answer: ANSWER[status] });
-  silent.record(status === 'UNCLEAR' ? 1 : 0);
   if (status === 'UNCLEAR')
     trace.getActiveSpan()?.setStatus({ code: SpanStatusCode.ERROR });
 }

@@ -97,7 +97,8 @@ export class RequestsService {
     } catch (error) {
       status = 'UNCLEAR';
       // fetch only says that it failed. Why is one step further down.
-      const why = String((error as Error).cause ?? error);
+      const { cause } = error as { cause?: { message: string; code?: string } };
+      const why = cause ? cause.message || cause.code : String(error);
       if (request.needsPerson)
         this.logger.error(
           `No answer for ${id} for over an hour, a person has to look: ${why}`,

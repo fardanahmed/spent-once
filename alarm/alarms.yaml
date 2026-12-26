@@ -6,10 +6,10 @@ groups:
     folder: Spent Once
     interval: 10s
     rules:
-      - uid: hr-silent
-        title: The HR system doesn't answer
+      - uid: no-clear-answer
+        title: No clear answer from the HR system
         # One lost answer is no alarm: the app asks again within 30 seconds.
-        # So somebody has to wait for over a minute, and the last call must have got no clear answer either.
+        # Two minutes, because a request that a crash left behind takes up to 95 seconds by itself.
         condition: alarm
         data:
           - refId: wait
@@ -30,14 +30,9 @@ groups:
                 instant: true,
                 expr: max(leave_requests_people_waiting),
               }
-          - refId: silent
-            relativeTimeRange: { from: 600, to: 0 }
-            datasourceUid: prometheus
-            model: { refId: silent, instant: true, expr: max(hr_silent) }
           - refId: alarm
             datasourceUid: __expr__
-            model:
-              { refId: alarm, type: math, expression: $wait > 60 && $silent }
+            model: { refId: alarm, type: math, expression: $wait > 120 }
         annotations:
           summary: >-
             {{ $values.people.Value }} {{ if eq $values.people.Value 1.0 }}person waits{{ else }}people wait{{ end }}
@@ -94,19 +89,3 @@ groups:
         panelId: 3
         noDataState: KeepLast
         execErrState: KeepLast
-
-contactPoints:
-  - orgId: 1
-    name: Somebody
-    receivers:
-      - uid: somebody
-        type: webhook
-        settings: { url: $ALARM_URL }
-
-policies:
-  - orgId: 1
-    receiver: Somebody
-    group_by: [alertname]
-    group_wait: 0s
-    group_interval: 10s
-    repeat_interval: 4h

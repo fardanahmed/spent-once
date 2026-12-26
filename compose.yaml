@@ -25,7 +25,7 @@ services:
       interval: 1s
       retries: 60
 
-  # Only with: docker compose --env-file alarm/on.env up
+  # Only with: docker compose --env-file alarm/on.env up --build
   # Dashboard and alarms on http://localhost:3001. For trying it out, not for a real service.
   alarm:
     image: grafana/otel-lgtm:0.44.0
@@ -35,9 +35,9 @@ services:
     environment:
       # Where an alarm is sent, as a webhook.
       ALARM_URL: ${ALARM_URL:-http://somebody:9009}
-    extra_hosts: ['host.docker.internal:host-gateway']
     volumes:
       - ./alarm/alarms.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/spent-once.yaml:ro
+      - ./alarm/sends-to.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/sends-to.yaml:ro
       - ./alarm/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/spent-once.yaml:ro
       - ./alarm/dashboard.json:/otel-lgtm/spent-once/dashboard.json:ro
 

@@ -13,7 +13,7 @@
     "start:dev": "nest start --watch",
     "lint": "eslint \"{src,test}/**/*.ts\"",
     "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
-    "demo": "npm run build && npm run migrate && node dist/main",
+    "demo": "npm run build && npm run migrate && npm start",
     "demo:build": "nest build && node demo/build.mjs",
     "demo:check": "node demo/check.mjs"
   },

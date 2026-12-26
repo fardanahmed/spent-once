@@ -66,9 +66,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: docker compose --env-file alarm/on.env up --detach
-        env:
-          ALARM_URL: http://host.docker.internal:9009
+      - run: docker compose --env-file alarm/on.env up --build --detach
       - run: node alarm/check.mjs --picture=dashboard.png
       - uses: actions/upload-artifact@v7
         if: always()
