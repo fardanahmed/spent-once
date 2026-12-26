@@ -711,9 +711,12 @@ input[type='radio'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-/* Narrower than this, these two take one row in one font and two in another. The room is
+/* Around here and below, these three take one row in one font and two in another. The room is
    there from the start, so nothing below them moves. In px: the widths come from the words. */
-@media (max-width: 349px) {
+@media (max-width: 356px) {
+  .top .number {
+    flex-basis: 100%;
+  }
   #sent {
     min-height: 4rem;
   }
