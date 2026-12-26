@@ -382,7 +382,8 @@ async function calm() {
 
 /** The real letters come after the first picture of the page. Nothing may jump when they do. */
 async function still(width) {
-  const { page } = await open(width, 844);
+  // With one dot per pixel Linux rounds every letter to a whole pixel. Phones have three.
+  const { page } = await open(width, 844, { deviceScaleFactor: 3 });
   let send;
   const held = new Promise((done) => (send = done));
   await page.route('**/*.woff2', async (route) => {
