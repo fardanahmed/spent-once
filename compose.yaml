@@ -5,6 +5,10 @@ services:
     ports: ['3000:3000']
     environment:
       DATABASE_URL: postgres://postgres@database/postgres
+      # Empty, so nothing is measured or sent. alarm/on.env switches it on.
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT:-}
+      OTEL_METRIC_EXPORT_INTERVAL: 5000
+      OTEL_METRIC_EXPORT_TIMEOUT: 4000
     depends_on:
       database:
         condition: service_healthy
@@ -20,3 +24,19 @@ services:
       test: pg_isready -U postgres -h 127.0.0.1
       interval: 1s
       retries: 60
+
+  # Only with: docker compose --env-file alarm/on.env up
+  # Dashboard and alarms on http://localhost:3001. For trying it out, not for a real service.
+  alarm:
+    image: grafana/otel-lgtm:0.44.0
+    profiles: [alarm]
+    # Everybody who can open it is its administrator, so only this computer can.
+    ports: ['127.0.0.1:3001:3000']
+    environment:
+      # Where an alarm is sent. Until it is set, it only shows on the dashboard.
+      ALARM_URL: ${ALARM_URL:-http://localhost:9}
+    extra_hosts: ['host.docker.internal:host-gateway']
+    volumes:
+      - ./alarm/alarms.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/spent-once.yaml:ro
+      - ./alarm/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/spent-once.yaml:ro
+      - ./alarm/dashboard.json:/otel-lgtm/spent-once/dashboard.json:ro

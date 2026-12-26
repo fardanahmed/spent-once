@@ -258,6 +258,42 @@ describe('other bad days', () => {
     expect((await call('/requests/needs-person')).body).toEqual([]);
   });
 
+  it('counts people for the alarm, not only requests, and is back at nothing afterwards', async () => {
+    const service = app.get(RequestsService);
+    const nobody = {
+      pending: 0,
+      unclear: 0,
+      people: 0,
+      longest: 0,
+      needPerson: 0,
+    };
+    expect(await service.waiting()).toEqual(nobody);
+
+    await hr('down');
+    await post('/requests', leave());
+    await post('/demo-hr/hour');
+    await post(
+      '/requests',
+      leave({ startDate: '2027-04-01', endDate: '2027-04-02' }),
+    );
+    await post('/requests', leave({ employeeId: 'sana' }));
+    // A crash left this one behind.
+    await tables.query(
+      `UPDATE requests SET status = 'PENDING' WHERE "employeeId" = 'sana'`,
+    );
+    const { longest, ...now } = await service.waiting();
+    expect(now).toEqual({ pending: 1, unclear: 2, people: 2, needPerson: 1 });
+    expect(longest).toBeGreaterThanOrEqual(3600);
+    expect(longest).toBeLessThan(3630);
+
+    await hr('answers');
+    await tables.query(
+      `UPDATE requests SET status = 'UNCLEAR' WHERE status = 'PENDING'`,
+    );
+    await post('/requests/settle');
+    expect(await service.waiting()).toEqual(nobody);
+  });
+
   it('picks up a request that a crash left behind, but none that is still on its way', async () => {
     const saved = (id: string, day: string, age: number) =>
       tables.query(
