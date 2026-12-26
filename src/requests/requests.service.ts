@@ -37,7 +37,7 @@ export class RequestsService {
     private readonly hr: HrClient,
     private readonly balances: BalancesService,
   ) {
-    void watch;
+    watch(() => this.waiting());
   }
 
   async submit(dto: CreateRequestDto): Promise<RequestEntity> {
