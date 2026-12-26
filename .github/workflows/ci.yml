@@ -88,12 +88,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        round: [1, 2, 3]
+        round: [1, 2, 3, forgets]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # For one run only: the HR system forgets its references, and this round has to fail.
+      - if: matrix.round == 'forgets'
+        run: |
+          sed -i 's/if (!answered.has(reference)) {/{/' k8s/try-it/hr.mjs
+          ! grep 'answered.has' k8s/try-it/hr.mjs
       - run: docker build --tag spent-once .
       - run: kind create cluster --config k8s/try-it/cluster.yaml
       - run: kind load docker-image spent-once --name spent-once
