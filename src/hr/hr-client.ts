@@ -7,7 +7,7 @@ export interface HrBalance {
 }
 
 export interface Booking extends HrBalance {
-  /** Our request id. The HR system books each reference once, however often it is sent. */
+  /** Our request id. The HR system books each reference once and answers it the same way, however often it is sent. */
   reference: string;
 }
 

@@ -8,19 +8,20 @@ const balances = Array.from({ length: 400 }, (_, i) => ({
   locationId: 'lahore',
   days: 12,
 }));
-const booked = new Set();
+const answered = new Map(); // By reference: why not, or nothing when it is booked.
 const asked = new Map(); // How often, by reference.
 const onTheWay = new Map(); // Not answered yet, by reference.
 let atOnce = 0;
 
 function book({ reference, employeeId, days }) {
-  // The one thing an HR system has to do: book each reference only once.
-  if (booked.has(reference)) return;
-  const row = balances.find((person) => person.employeeId === employeeId);
-  if (!row) return 'No such person.';
-  if (row.days < days) return `Only ${row.days} days left.`;
-  row.days -= days;
-  booked.add(reference);
+  // What a real one has to do as well: book each reference only once, and stay with its answer.
+  if (!answered.has(reference)) {
+    const row = balances.find((person) => person.employeeId === employeeId);
+    const booked = row?.days >= days;
+    if (booked) row.days -= days;
+    answered.set(reference, booked ? undefined : 'Not enough days left.');
+  }
+  return answered.get(reference);
 }
 
 createServer(async (request, response) => {
@@ -32,12 +33,13 @@ createServer(async (request, response) => {
   if (request.url === '/state')
     return answer(200, {
       balances,
-      booked: [...booked],
+      booked: [...answered.keys()].filter((id) => !answered.get(id)),
       asked: [...asked],
       atOnce,
     });
 
-  const booking = await json(request);
+  const booking = await json(request).catch(() => {});
+  if (!booking) return; // Killed while it was still asking.
   const { reference } = booking;
   const others = onTheWay.get(reference) ?? 0;
   if (others) atOnce++;
