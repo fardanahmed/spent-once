@@ -4,23 +4,13 @@
 //   node alarm/check.mjs [--picture=dashboard.png]
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { createServer } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { heard } from './somebody.mjs';
 
 const APP = 'http://localhost:3000';
 const GRAFANA = 'http://localhost:3001';
 const SILENT = "The HR system doesn't answer";
 const PERSON = 'A person has to look';
-
-/** The last thing each alarm said. This is the somebody who hears it. */
-const heard = {};
-createServer(async (request, response) => {
-  let body = '';
-  for await (const part of request) body += part;
-  for (const { labels, status, annotations } of JSON.parse(body).alerts)
-    heard[labels.alertname] = { status, text: annotations.summary };
-  response.end();
-}).listen(9009);
 
 async function json(address, body) {
   const response = await fetch(address, {
@@ -83,7 +73,6 @@ const lost = await ask('2027-03-01');
 assert.equal(lost.status, 'UNCLEAR');
 await hr('down');
 const { text } = await until(`alarm: ${SILENT}`, 180, alarm(SILENT, 'firing'));
-console.log(`        ${text}`);
 assert.match(text, /^1 person waits for an answer, the first for 1m \d+/);
 
 console.log(
@@ -127,7 +116,7 @@ if (picture) {
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
   const page = await browser.newPage({
-    viewport: { width: 1280, height: 860 },
+    viewport: { width: 1280, height: 1040 },
     deviceScaleFactor: 1.5,
   });
   await page.goto(`${GRAFANA}/d/spent-once?kiosk&theme=light&from=now-5m`);
@@ -152,7 +141,6 @@ await hr('down');
 const old = await ask('2027-03-02');
 await json(`${APP}/demo-hr/hour`, {});
 const person = await until(`alarm: ${PERSON}`, 120, alarm(PERSON, 'firing'));
-console.log(`        ${person.text}`);
 assert.match(person.text, /^No answer for over an hour: 1 request, .*1 person/);
 await hr('answers');
 // By itself this comes once an hour.

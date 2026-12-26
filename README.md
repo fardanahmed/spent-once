@@ -43,7 +43,27 @@ docker compose up        # http://localhost:3000
 
 Here the two talk over real HTTP. The pretend HR system forgets everything when it stops, and so does this database.
 
-Without Docker you need Node 22 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
+Without Docker you need Node 22.15 or newer and an empty PostgreSQL database. Set `DATABASE_URL`, then `npm install` and `npm run demo`.
+
+## When the HR system goes quiet, somebody hears it
+
+```bash
+docker compose --env-file alarm/on.env up        # dashboard: http://localhost:3001/d/spent-once
+```
+
+<img src="docs/alarm.png" alt="ALT">
+
+That starts the same service with a dashboard and two alarms. Open http://localhost:3000, choose "Is down" under "Change what the HR system does", and ask for leave. After about a minute the window where you typed the command says:
+
+> ALARM: The HR system doesn't answer. 1 person waits for an answer, the first for 1m 4s. Next step: call whoever runs the HR system. Nobody has to send a request again.
+
+Let the HR system answer, and the alarm goes away by itself. One lost answer is no alarm, because the service asks again after 30 seconds. The second alarm, "A person has to look", comes after an hour without an answer. "Let an hour pass" on the page shows it.
+
+From a warning on the dashboard, one click leads to the booking: the request, the call to the HR system, the database. Every try carries the request's id, so one search finds them all.
+
+**Alarm tested in CI by switching the HR system off**, on every change ([alarm/check.mjs](alarm/check.mjs)). NUMBERS
+
+**What this is not:** monitoring for a real service. Grafana and what it needs come in [one image made for trying things out](https://github.com/grafana/docker-otel-lgtm), and it forgets everything when it goes. It also doesn't tell you when Spent Once itself is down. For your own setup, set `OTEL_EXPORTER_OTLP_ENDPOINT` to your OpenTelemetry collector and take the rules from [alarm/alarms.yaml](alarm/alarms.yaml). Without it nothing is measured and nothing is sent.
 
 ## API
 
@@ -82,7 +102,7 @@ Only the nightly sync has a time of day. It runs at 2 in the server's zone, whic
 npm test
 ```
 
-61 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
+63 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
 
 They need no database: without one they use the PostgreSQL of the demo. That one has a single connection, so two tests are skipped: ten requests arrive while other leave on the same dates is half saved. To run them too, set `TEST_DATABASE_URL` to a PostgreSQL database that may be emptied. CI runs both ways on every change.
 
@@ -100,7 +120,7 @@ It began in May 2026 as a small exercise called Time-Off Microservice. In Decemb
 
 ## Stack
 
-TypeScript, NestJS 11, TypeORM, PostgreSQL, Jest. The page is plain HTML, CSS and JavaScript. The demo is bundled with esbuild and checked with Playwright and axe.
+TypeScript, NestJS 11, TypeORM, PostgreSQL, Jest. OpenTelemetry and Grafana for the alarm. The page is plain HTML, CSS and JavaScript. The demo is bundled with esbuild and checked with Playwright and axe.
 
 ## License
 

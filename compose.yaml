@@ -33,10 +33,18 @@ services:
     # Everybody who can open it is its administrator, so only this computer can.
     ports: ['127.0.0.1:3001:3000']
     environment:
-      # Where an alarm is sent. Until it is set, it only shows on the dashboard.
-      ALARM_URL: ${ALARM_URL:-http://localhost:9}
+      # Where an alarm is sent, as a webhook.
+      ALARM_URL: ${ALARM_URL:-http://somebody:9009}
     extra_hosts: ['host.docker.internal:host-gateway']
     volumes:
       - ./alarm/alarms.yaml:/otel-lgtm/grafana/conf/provisioning/alerting/spent-once.yaml:ro
       - ./alarm/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/spent-once.yaml:ro
       - ./alarm/dashboard.json:/otel-lgtm/spent-once/dashboard.json:ro
+
+  somebody:
+    image: node:22-alpine
+    profiles: [alarm]
+    command: node /somebody.mjs
+    init: true
+    volumes:
+      - ./alarm/somebody.mjs:/somebody.mjs:ro
