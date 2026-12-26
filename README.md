@@ -48,7 +48,8 @@ Without Docker you need Node 22.15 or newer and an empty PostgreSQL database. Se
 ## When the HR system goes quiet, somebody hears it
 
 ```bash
-docker compose --env-file alarm/on.env up --build        # the same with "down" stops it
+docker compose --env-file alarm/on.env up --build
+docker compose --env-file alarm/on.env down            # stops it again
 ```
 
 <img src="docs/alarm.png" alt="The dashboard during the outage. One person is waiting, and since when. The alarm &quot;No clear answer from the HR system&quot; is on. Below: one request without an answer, the calls to the HR system by answer, and the warnings from the log.">
