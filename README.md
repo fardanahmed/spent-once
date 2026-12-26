@@ -70,20 +70,20 @@ Open a warning on the dashboard and click its trace. It shows that try: the call
 
 ## When the service itself dies halfway
 
-In its tests Spent Once runs on Kubernetes, in two copies ([k8s/](k8s)). 40 people ask for 560 days, one day at a time, and every few seconds a copy is killed without a warning, like in a power cut. Then both copies are replaced by new ones, while everybody goes on asking. At the end the test compares the two books, person by person ([check.mjs](k8s/try-it/check.mjs)). CI does this on every change, on three clusters at the same time.
+In its tests Spent Once runs on Kubernetes, in two copies ([k8s/](k8s)). 40 people ask for 560 days, one day at a time, and every few seconds a copy is killed without a warning, like in a power cut. Then both copies are replaced by new ones, while everybody goes on asking. At the end the test compares the days that Spent Once has saved with those that the HR system has booked, person by person ([check.mjs](k8s/try-it/check.mjs)). CI does this on every change, on three clusters at the same time.
 
-| [One run, 26 December 2026](https://github.com/fardanahmed/spent-once/actions/runs/51889621939) | Cluster 1 | Cluster 2 | Cluster 3 |
+| [One run, 26 December 2026](https://github.com/fardanahmed/spent-once/actions/runs/51898972019) | Cluster 1 | Cluster 2 | Cluster 3 |
 |---|---|---|---|
-| Copies killed | 8 | 8 | 8 |
-| Times a sender lost the line and sent again | 42 | 34 | 41 |
-| Bookings the HR system was asked about more than once | 38 | 30 | 37 |
+| Copies killed | 10 | 11 | 10 |
+| Times a sender lost the line and sent again | 78 | 74 | 56 |
+| Bookings the HR system was asked about more than once | 49 | 31 | 37 |
 | Lines lost while both copies were replaced | 0 | 0 | 0 |
-| Last answer after the last request | 37 s | 39 s | 43 s |
-| **People whose days differ between the two books** | **0** | **0** | **0** |
+| Last answer after the last request | 41 s | 37 s | 30 s |
+| **People whose days differ between Spent Once and the HR system** | **0** | **0** | **0** |
 
-Both copies ask again about lost answers, so the HR system hears of some bookings more than once, now and then while it still works on the first call. That is fine as long as it books each reference once. In the same run a fourth cluster had an HR system without that rule, and there the test failed, as it should: the two books differed for at least 20 of the 40 people.
+Both copies ask again about lost answers, so the HR system hears of some bookings more than once, now and then while it still works on the first call. That is fine as long as it books each reference once. In [an earlier run](https://github.com/fardanahmed/spent-once/actions/runs/51889621939) a fourth cluster had an HR system without that rule, and there the test failed, as it should: for at least 20 of the 40 people the HR system had booked other days than Spent Once had saved.
 
-**What this is not:** a setup to copy as it is, or a test of how much load it carries. The cluster is [one machine in Docker](https://kind.sigs.k8s.io), and the database and the pretend HR system are never killed. The commands are in [ci.yml](.github/workflows/ci.yml), under `kubernetes`. For your own cluster, put your image into [app.yaml](k8s/app.yaml) and [tables.yaml](k8s/tables.yaml), and `DATABASE_URL` and `HR_URL` into a secret called `spent-once`.
+**What this is not:** a setup to copy as it is, or a test of how much load it carries. The cluster is [one machine in Docker](https://kind.sigs.k8s.io), and the database and the pretend HR system are never killed. The commands are in [ci.yml](.github/workflows/ci.yml), under `kubernetes`. For your own cluster, put your image into [app.yaml](k8s/app.yaml) and [tables.yaml](k8s/tables.yaml), and `DATABASE_URL` and `HR_URL` into a secret called `spent-once`. They open no way in from outside the cluster, because the service has no sign-in.
 
 ## API
 
