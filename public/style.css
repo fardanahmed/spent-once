@@ -23,6 +23,54 @@
   font-display: swap;
   src: url(fonts/barlowcondensed-bold.woff2) format('woff2');
 }
+/* Shown until Barlow is here. They take the same room, so nothing jumps when the letters change. */
+@font-face {
+  font-family: 'Barlow stand-in';
+  src:
+    local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Roboto'),
+    local('Roboto-Regular');
+  font-weight: 400;
+  size-adjust: 94.9%;
+  ascent-override: 105.4%;
+  descent-override: 21.1%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Barlow stand-in';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'),
+    local('Roboto Bold'), local('Roboto-Bold'), local('Roboto'),
+    local('Roboto-Regular');
+  font-weight: 600;
+  size-adjust: 90.8%;
+  ascent-override: 110.1%;
+  descent-override: 22%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Barlow Condensed stand-in';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'),
+    local('Roboto Bold'), local('Roboto-Bold'), local('Roboto'),
+    local('Roboto-Regular');
+  font-weight: 600;
+  size-adjust: 71%;
+  ascent-override: 140.9%;
+  descent-override: 28.2%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'Barlow Condensed stand-in';
+  src:
+    local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'),
+    local('Roboto Bold'), local('Roboto-Bold'), local('Roboto'),
+    local('Roboto-Regular');
+  font-weight: 700;
+  size-adjust: 75.3%;
+  ascent-override: 132.9%;
+  descent-override: 26.6%;
+  line-gap-override: 0%;
+}
 :root {
   color-scheme: only light;
   --ground: #f3f5ea;
@@ -30,7 +78,9 @@
   --lime: #c9f23e; /* the one loud colour: the main button and nothing else */
   --ticket: #fffefa;
   --rim: #2f4a1f;
-  --condensed: 'Barlow Condensed', Bahnschrift, 'Arial Narrow', sans-serif;
+  --condensed:
+    'Barlow Condensed', 'Barlow Condensed stand-in', Bahnschrift,
+    'Arial Narrow', sans-serif;
   --ease: cubic-bezier(0.3, 0, 0.2, 1);
   --side: 3.5rem;
 }
@@ -49,6 +99,7 @@ body {
   color: var(--ink);
   font:
     400 1.1875rem/1.45 Barlow,
+    'Barlow stand-in',
     'Segoe UI',
     system-ui,
     sans-serif;
@@ -168,7 +219,7 @@ h1 {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 0 1rem;
+  gap: 0 0.5rem;
   font-size: 1.25rem;
   font-weight: 600;
 }

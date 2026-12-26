@@ -380,6 +380,34 @@ async function calm() {
   await page.context().close();
 }
 
+/** The real letters come after the first picture of the page. Nothing may jump when they do. */
+async function still(width) {
+  const { page } = await open(width, 844);
+  let send;
+  const held = new Promise((done) => (send = done));
+  await page.route('**/*.woff2', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto(address, { waitUntil: 'commit' });
+  await page.waitForFunction(
+    () => performance.getEntriesByName('first-contentful-paint').length,
+  );
+  send();
+  await page.waitForLoadState();
+  const jump = await page.evaluate(async () => {
+    await document.fonts.ready;
+    let sum = 0;
+    new PerformanceObserver((list) => {
+      for (const { value } of list.getEntries()) sum += value;
+    }).observe({ type: 'layout-shift', buffered: true });
+    await new Promise((done) => setTimeout(done, 500));
+    return sum;
+  });
+  assert.ok(jump < 0.05, `the page jumps by ${jump} at ${width}`);
+  await page.context().close();
+}
+
 /** The service is gone for a moment. Afterwards every button works again. */
 async function hiccup() {
   const { page, says } = await open(390, 844);
@@ -528,6 +556,7 @@ try {
   await elsewhere(firefox);
   await elsewhere(webkit);
   await calm();
+  for (const width of [360, 390, 412]) await still(width);
   await hiccup();
   await early();
   await broken();
