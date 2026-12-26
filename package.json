@@ -7,7 +7,7 @@
   "license": "MIT",
   "scripts": {
     "build": "nest build",
-    "format": "prettier --write \"{src,test}/**/*.ts\" \"{demo,public,alarm}/**/*.{js,mjs,css}\" public/index.html",
+    "format": "prettier --write \"{src,test}/**/*.ts\" \"{demo,public,alarm,k8s}/**/*.{js,mjs,css}\" public/index.html",
     "start": "node --require ./dist/telemetry.js dist/main",
     "migrate": "typeorm migration:run -d dist/database.js",
     "start:dev": "nest start --watch",

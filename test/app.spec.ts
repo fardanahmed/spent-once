@@ -1,8 +1,16 @@
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import { randomUUID } from 'node:crypto';
-import { createServer, RequestListener, ServerResponse } from 'node:http';
+import {
+  Agent,
+  createServer,
+  IncomingMessage,
+  request,
+  RequestListener,
+  ServerResponse,
+} from 'node:http';
 import { AddressInfo } from 'node:net';
+import { text } from 'node:stream/consumers';
 
 // The tests empty every table, so they never touch DATABASE_URL.
 // Without a server of their own they run on the PostgreSQL that the demo has in the browser. It has one connection.
@@ -12,7 +20,7 @@ if (!server) jest.doMock('pg', () => jest.requireActual('../demo/pg.js'));
 import { AppModule } from '../src/app.module';
 import tables from '../src/database';
 import { RequestsService } from '../src/requests/requests.service';
-import { configure } from '../src/main';
+import { configure, stop } from '../src/main';
 
 let app: NestExpressApplication;
 let base: string;
@@ -665,6 +673,52 @@ it('has the tables that the code expects', async () => {
   const { upQueries } = await tables.driver.createSchemaBuilder().log();
   expect(upQueries.map(({ query }) => query)).toEqual([]);
 });
+
+it('is ready only when the database and its tables are', async () => {
+  expect(await call('/health')).toEqual({ status: 200, body: { ok: true } });
+  await tables.query('ALTER TABLE requests RENAME TO gone');
+  try {
+    expect((await call('/health')).status).toBe(503);
+  } finally {
+    await tables.query('ALTER TABLE gone RENAME TO requests');
+  }
+});
+
+it('finishes what has begun when it is told to stop, and then lets go of the sender', async () => {
+  // Each keeps one connection open, as a proxy does. fetch would take a new one.
+  const busy = new Agent({ keepAlive: true, maxSockets: 1 });
+  const quiet = new Agent({ keepAlive: true, maxSockets: 1 });
+  const send = (agent: Agent, method: string, path: string, body?: unknown) =>
+    new Promise<IncomingMessage & { json: any }>((done, failed) => {
+      const headers = { 'content-type': 'application/json' };
+      request(base + path, { agent, method, headers }, (response) => {
+        text(response).then(
+          (all) => done(Object.assign(response, { json: JSON.parse(all) })),
+          failed,
+        );
+      })
+        .on('error', failed)
+        .end(body && JSON.stringify(body));
+    });
+
+  await hr('slow');
+  await send(quiet, 'GET', '/health');
+  const sent = leave();
+  const answer = send(busy, 'POST', '/requests', sent);
+  await new Promise((done) => setTimeout(done, 300));
+  const stopped = stop(app);
+  // On its way at that very moment, on a connection that nobody was using.
+  const late = await send(quiet, 'GET', '/health');
+  expect(late.json).toEqual({ ok: true });
+  expect(late.headers.connection).toBe('close');
+  // The HR system took too long. That is known here only because nobody cut the request off.
+  expect((await answer).json.status).toBe('UNCLEAR');
+  const last = await send(busy, 'GET', `/requests/${sent.id}`);
+  expect(last.json.id).toBe(sent.id);
+  expect(last.headers.connection).toBe('close');
+  await stopped;
+  await expect(send(busy, 'GET', '/health')).rejects.toThrow('ECONNREFUSED');
+}, 15_000);
 
 it('serves the page', async () => {
   const response = await fetch(base);

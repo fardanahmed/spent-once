@@ -68,6 +68,23 @@ Open a warning on the dashboard and click its trace. It shows that try: the call
 
 **What this is not:** monitoring for a real service. Grafana and what it needs come in [one image made for trying things out](https://github.com/grafana/docker-otel-lgtm), and it forgets everything when it goes. No alarm tells you when Spent Once itself is down. For your own setup, set `OTEL_EXPORTER_OTLP_ENDPOINT` to your OpenTelemetry collector and take the rules from [alarm/alarms.yaml](alarm/alarms.yaml). Without that setting nothing is measured and nothing is sent.
 
+## When the service itself dies halfway
+
+In its tests Spent Once runs on Kubernetes, in two copies ([k8s/](k8s)). 40 people ask for 560 days, one day at a time, and every few seconds a copy is killed without a warning, like in a power cut. Then both copies are replaced by new ones, while everybody goes on asking. At the end the test compares the days that Spent Once has saved with those that the HR system has booked, person by person ([check.mjs](k8s/try-it/check.mjs)). CI does this on every change, on three clusters at the same time.
+
+| [One run, 26 December 2026](https://github.com/fardanahmed/spent-once/actions/runs/51898972019) | Cluster 1 | Cluster 2 | Cluster 3 |
+|---|---|---|---|
+| Copies killed | 10 | 11 | 10 |
+| Times a sender lost the line and sent again | 78 | 74 | 56 |
+| Bookings the HR system was asked about more than once | 49 | 31 | 37 |
+| Lines lost while both copies were replaced | 0 | 0 | 0 |
+| Last answer after the last request | 41 s | 37 s | 30 s |
+| **People whose days differ between Spent Once and the HR system** | **0** | **0** | **0** |
+
+Both copies ask again about lost answers, so the HR system hears of some bookings more than once, now and then while it still works on the first call. That is fine as long as it books each reference once. In [an earlier run](https://github.com/fardanahmed/spent-once/actions/runs/51889621939) a fourth cluster had an HR system without that rule, and there the test failed, as it should: for at least 20 of the 40 people the HR system had booked other days than Spent Once had saved.
+
+**What this is not:** a setup to copy as it is, or a test of how much load it carries. The cluster is [one machine in Docker](https://kind.sigs.k8s.io), and the database and the pretend HR system are never killed. The commands are in [ci.yml](.github/workflows/ci.yml), under `kubernetes`. For your own cluster, put your image into [app.yaml](k8s/app.yaml) and [tables.yaml](k8s/tables.yaml), and `DATABASE_URL` and `HR_URL` into a secret called `spent-once`. They open no way in from outside the cluster, because the service has no sign-in.
+
 ## API
 
 | Method | Path | What it does |
@@ -79,6 +96,7 @@ Open a warning on the dashboard and click its trace. It shows that try: the call
 | `GET` | `/balances` | Days left for sure and days waiting, for each person and location |
 | `POST` | `/sync` | Read all balances from the HR system now. Also runs at the start and at 2 every night |
 | `GET` | `/sync` | The last 30 syncs and whether they worked |
+| `GET` | `/health` | 200 when the database answers and has its tables, otherwise 503 |
 
 A request ends as `APPROVED` or `REJECTED`. Before that it can be `PENDING` or `UNCLEAR`, and after an hour `needsPerson` is true as well. Nobody can decide by hand here, because the service has no sign-in.
 
@@ -89,7 +107,7 @@ Set `HR_URL`, and the pretend one is gone, together with the page that plays wit
 - `POST /bookings` with `reference`, `employeeId`, `locationId` and `days`. It answers `{"booked": true}`, or status 422 with a `reason`.
 - `GET /balances`, a list of `employeeId`, `locationId` and `days`. It has to be complete, with every person once per location: who is not on it is removed here. An empty list counts as a fault.
 
-**It must book each `reference` only once.** That is what makes asking again safe. If yours can't, put a small adapter in front that looks the reference up first.
+**It must book each `reference` only once, and answer it the same way every time.** That is what makes asking again safe. A no that turns into a yes when the same reference comes again would book days that nobody here knows about. If yours can't do that, put a small adapter in front that looks the reference up first.
 
 `DATABASE_URL` says where PostgreSQL is. `npm run build` and `npm run migrate` prepare the tables, now and after every update, and `npm start` starts the service. `PORT` can be set too.
 
@@ -105,7 +123,7 @@ Only the nightly sync has a time of day. It runs at 2 in the server's zone, whic
 npm test
 ```
 
-63 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
+65 tests over real HTTP, with connections that really drop. They include ten copies of one request at the same moment, a crash between saving and asking, and a sync that runs while an answer is missing.
 
 They need no database: without one they use the PostgreSQL of the demo. That one has a single connection, so two tests are skipped: ten requests arrive while other leave on the same dates is half saved. To run them too, set `TEST_DATABASE_URL` to a PostgreSQL database that may be emptied. CI runs both ways on every change.
 

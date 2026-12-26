@@ -5,6 +5,8 @@ groups:
     name: Spent Once
     folder: Spent Once
     interval: 10s
+    # last_over_time: what a copy of the service said before it died counts for a minute, not for Prometheus' usual five.
+    # The minute has to be longer than the time between two numbers. That is 5 seconds here, and 60 where nothing is set.
     rules:
       - uid: no-clear-answer
         title: No clear answer from the HR system
@@ -19,7 +21,7 @@ groups:
               {
                 refId: wait,
                 instant: true,
-                expr: max(leave_requests_longest_wait_seconds),
+                expr: 'max(last_over_time(leave_requests_longest_wait_seconds[1m]))',
               }
           - refId: people
             relativeTimeRange: { from: 600, to: 0 }
@@ -28,7 +30,7 @@ groups:
               {
                 refId: people,
                 instant: true,
-                expr: max(leave_requests_people_waiting),
+                expr: 'max(last_over_time(leave_requests_people_waiting[1m]))',
               }
           - refId: alarm
             datasourceUid: __expr__
@@ -55,7 +57,7 @@ groups:
               {
                 refId: requests,
                 instant: true,
-                expr: max(leave_requests_need_person),
+                expr: 'max(last_over_time(leave_requests_need_person[1m]))',
               }
           - refId: people
             relativeTimeRange: { from: 600, to: 0 }
@@ -64,7 +66,7 @@ groups:
               {
                 refId: people,
                 instant: true,
-                expr: max(leave_requests_people_waiting),
+                expr: 'max(last_over_time(leave_requests_people_waiting[1m]))',
               }
           - refId: wait
             relativeTimeRange: { from: 600, to: 0 }
@@ -73,7 +75,7 @@ groups:
               {
                 refId: wait,
                 instant: true,
-                expr: max(leave_requests_longest_wait_seconds),
+                expr: 'max(last_over_time(leave_requests_longest_wait_seconds[1m]))',
               }
           - refId: alarm
             datasourceUid: __expr__

@@ -58,6 +58,10 @@ jobs:
   # The HR system goes off, the alarm has to come. It goes on again, the alarm has to go.
   alarm:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        story: [minutes, hour]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -67,9 +71,9 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
       - run: docker compose --env-file alarm/on.env up --build --detach
-      - run: node alarm/check.mjs --picture=dashboard.png
+      - run: node alarm/check.mjs ${{ matrix.story }} --picture=dashboard.png
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.story == 'minutes'
         with:
           name: dashboard
           path: dashboard.png
@@ -77,6 +81,34 @@ jobs:
         run: |
           curl --silent http://localhost:3001/api/prometheus/grafana/api/v1/rules
           docker compose --env-file alarm/on.env logs --tail 200
+
+  # Two copies on Kubernetes. One is killed every few seconds in the middle of bookings, and no day may get lost or count twice.
+  kubernetes:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        round: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: docker build --tag spent-once .
+      - run: kind create cluster --config k8s/try-it/cluster.yaml
+      - run: kind load docker-image spent-once --name spent-once
+      - run: kubectl apply -f k8s/try-it/around.yaml
+      - run: kubectl rollout status deployment/database deployment/hr --timeout=3m
+      - run: kubectl apply -f k8s/tables.yaml
+      - run: kubectl wait --for=condition=complete job/tables --timeout=2m
+      - run: kubectl apply -f k8s/app.yaml
+      - run: kubectl rollout status deployment/spent-once --timeout=2m
+      - run: node k8s/try-it/check.mjs
+      - if: failure()
+        run: |
+          kubectl get pods
+          kubectl describe pods -l app=spent-once | tail -60
+          kubectl logs -l app=spent-once --prefix --tail 60
 
   publish:
     needs: [test, demo]

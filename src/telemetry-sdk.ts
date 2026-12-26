@@ -39,7 +39,10 @@ class SendingLogger extends ConsoleLogger {
 const sdk = new NodeSDK({
   serviceName: 'spent-once',
   instrumentations: [
-    new HttpInstrumentation(),
+    new HttpInstrumentation({
+      // Asked every few seconds, and nothing to look at later.
+      ignoreIncomingRequestHook: ({ url }) => url === '/health',
+    }),
     new UndiciInstrumentation(),
     new NestInstrumentation(),
     // Only as part of something else. The numbers ask the database every few seconds, and that is no trace of its own.
@@ -48,7 +51,5 @@ const sdk = new NodeSDK({
 });
 sdk.start();
 Logger.overrideLogger(new SendingLogger());
-// What was not sent yet goes out before the app stops.
-process.once('SIGTERM', () => {
-  void sdk.shutdown().finally(() => process.exit());
-});
+// The app has finished. What was not sent yet goes out now.
+process.once('beforeExit', () => void sdk.shutdown());

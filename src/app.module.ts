@@ -6,6 +6,7 @@ import { BalancesController } from './balances/balances.controller';
 import { BalancesService } from './balances/balances.service';
 import { SyncRunEntity } from './balances/sync-run.entity';
 import { database } from './database';
+import { HealthController } from './health.controller';
 import { DemoHrController } from './hr/demo-hr.controller';
 import { HrClient } from './hr/hr-client';
 import { RequestEntity } from './requests/request.entity';
@@ -21,6 +22,7 @@ import { RequestsService } from './requests/requests.service';
   controllers: [
     BalancesController,
     RequestsController,
+    HealthController,
     // The pretend HR system never runs next to a real one.
     ...(process.env.HR_URL ? [] : [DemoHrController]),
   ],
