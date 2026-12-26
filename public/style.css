@@ -711,6 +711,16 @@ input[type='radio'] {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Narrower than this, these two take one row in one font and two in another. The room is
+   there from the start, so nothing below them moves. In px: the widths come from the words. */
+@media (max-width: 349px) {
+  #sent {
+    min-height: 4rem;
+  }
+  .ours .row {
+    min-height: 4.4rem;
+  }
+}
 @media (max-width: 22em) {
   .fields {
     grid-template-columns: minmax(0, 1fr);
