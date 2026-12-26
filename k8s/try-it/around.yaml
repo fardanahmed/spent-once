@@ -1,3 +1,14 @@
+# A way in from outside the cluster, for this test only: the service has no sign-in.
+apiVersion: v1
+kind: Service
+metadata:
+  name: from-outside
+spec:
+  type: NodePort
+  selector: { app: spent-once }
+  ports:
+    - { port: 80, targetPort: 3000, nodePort: 30080 }
+---
 # What a real setup has already: a database and an HR system. These two forget everything when they stop.
 apiVersion: v1
 kind: Secret

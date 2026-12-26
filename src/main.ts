@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import type { NextFunction, Request, Response } from 'express';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { AppModule } from './app.module';
 import { BalancesService } from './balances/balances.service';
 import { RequestsService } from './requests/requests.service';
@@ -23,9 +24,12 @@ export function configure(app: NestExpressApplication) {
   return app;
 }
 
-/** Takes no new connection and finishes what has begun. */
-export function stop(app: NestExpressApplication) {
+/** Works on for as long as a sender may count on a connection to this copy, and closes then. */
+export async function stop(app: NestExpressApplication) {
   app.setLocal('stopping', true);
+  // Closing a quiet connection right now can lose a request that is on its way.
+  // After five seconds without one it closes by itself, and the sender knows that.
+  await sleep(6000);
   return app.close();
 }
 

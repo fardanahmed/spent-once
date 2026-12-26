@@ -55,7 +55,7 @@ The request is saved before the HR system hears about it. If the service stops i
 
 **Ready means that the database answers and has its tables.** Kubernetes sends requests only to a copy whose `/health` says so. It does not restart one because of it: a new copy brings no database back.
 
-**A copy that is told to stop finishes first.** It gets nothing new, answers what it has begun and closes the connections that senders keep open. Without that last part, a sender who keeps asking on the same connection keeps the old copy running until Kubernetes kills it.
+**A copy that is told to stop works on for six seconds.** It answers what still comes in and tells every sender to close the connection. A quiet connection closes by itself after five seconds, and the sender knows that. Closing it at once would be quicker, but a request that is just on its way would be lost. In the meantime Kubernetes takes the copy off the Service, so nobody new comes.
 
 **What a dead copy said last counts for a minute.** Prometheus would go on showing it for five, and the alarm would ring for people who have their answer. So the rules look back one minute (`last_over_time` in [alarms.yaml](../alarm/alarms.yaml)).
 

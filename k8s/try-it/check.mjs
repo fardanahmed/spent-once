@@ -1,7 +1,10 @@
 // Two copies of the service, and every few seconds one of them is killed while people ask for leave.
-// Then a rolling update, while they go on asking. At the end both books have to show the same days.
+// Then a rolling update, while they go on asking. At the end, what Spent Once has saved and what the
+// HR system has booked have to be the same days.
 //
 //   node k8s/try-it/check.mjs
+//
+// To see it fail, take `if (!answered.has(reference))` out of hr.mjs. Then the HR system books some days twice.
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -10,7 +13,7 @@ import { promisify } from 'node:util';
 
 const APP = 'http://localhost:3000';
 const PEOPLE = 40; // The HR system knows 400, so this can run ten times on one cluster.
-const WHILE_KILLING = 10; // Requests of each person, one day each. They have 12 days, so the last two are refused.
+const WHILE_KILLING = 10; // Requests of each person, one day each. They have 12 days, so two are refused.
 const WHILE_UPDATING = 4;
 
 const run = async (command, ...args) =>
@@ -213,6 +216,8 @@ console.log(
     ` ${after.atOnce - before.atOnce} times while an earlier call was still on its way.`,
 );
 if (fewest < 2) wrong.push(`Only ${fewest} copies during the update.`);
+if (lostInUpdate.length)
+  wrong.push(`${lostInUpdate.length} lines lost during the update.`);
 if (!kills || !lost.length || !again)
   wrong.push('No kill hit a request on its way, so this shows nothing.');
 if (wrong.length) {
@@ -222,5 +227,5 @@ if (wrong.length) {
   process.exit(1);
 }
 console.log(
-  '\nEvery request has an answer, and both books show the same days for everybody.',
+  '\nEvery request has an answer, and for everybody the HR system has booked the same days as Spent Once.',
 );

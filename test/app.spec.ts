@@ -685,9 +685,10 @@ it('is ready only when the database and its tables are', async () => {
 });
 
 it('finishes what has begun when it is told to stop, and then lets go of the sender', async () => {
-  // Keeps one connection open, as a proxy does. fetch would take a new one.
-  const agent = new Agent({ keepAlive: true, maxSockets: 1 });
-  const send = (method: string, path: string, body?: unknown) =>
+  // Each keeps one connection open, as a proxy does. fetch would take a new one.
+  const busy = new Agent({ keepAlive: true, maxSockets: 1 });
+  const quiet = new Agent({ keepAlive: true, maxSockets: 1 });
+  const send = (agent: Agent, method: string, path: string, body?: unknown) =>
     new Promise<IncomingMessage & { json: any }>((done, failed) => {
       const headers = { 'content-type': 'application/json' };
       request(base + path, { agent, method, headers }, (response) => {
@@ -701,18 +702,23 @@ it('finishes what has begun when it is told to stop, and then lets go of the sen
     });
 
   await hr('slow');
+  await send(quiet, 'GET', '/health');
   const sent = leave();
-  const answer = send('POST', '/requests', sent);
+  const answer = send(busy, 'POST', '/requests', sent);
   await new Promise((done) => setTimeout(done, 300));
   const stopped = stop(app);
+  // On its way at that very moment, on a connection that nobody was using.
+  const late = await send(quiet, 'GET', '/health');
+  expect(late.json).toEqual({ ok: true });
+  expect(late.headers.connection).toBe('close');
   // The HR system took too long. That is known here only because nobody cut the request off.
   expect((await answer).json.status).toBe('UNCLEAR');
-  const last = await send('GET', `/requests/${sent.id}`);
+  const last = await send(busy, 'GET', `/requests/${sent.id}`);
   expect(last.json.id).toBe(sent.id);
   expect(last.headers.connection).toBe('close');
   await stopped;
-  await expect(send('GET', '/health')).rejects.toThrow('ECONNREFUSED');
-});
+  await expect(send(busy, 'GET', '/health')).rejects.toThrow('ECONNREFUSED');
+}, 15_000);
 
 it('serves the page', async () => {
   const response = await fetch(base);

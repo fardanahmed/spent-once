@@ -16,3 +16,9 @@ spec:
           command: [npm, run, migrate]
           envFrom:
             - secretRef: { name: spent-once }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
