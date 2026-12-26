@@ -176,6 +176,14 @@ h1 {
   box-shadow: 0 0 0 1px var(--rim);
 }
 
+/* What happened on the ticket. It stands close to it. */
+#what {
+  margin-top: 1.25rem;
+}
+#what + .ticket {
+  margin-top: 0.75rem;
+}
+
 /* One ticket in two halves, and under each half what that side counts. */
 .ticket {
   display: grid;
@@ -630,6 +638,9 @@ input[type='radio'] {
   .left,
   .btn.fill {
     font-size: 1.125rem;
+  }
+  #what {
+    margin-top: 0.4rem;
   }
   .half,
   .theirs .half {

@@ -172,6 +172,7 @@ async function walk(width, height) {
   await page.goto(address);
   await says('#next:enabled', 'Start the demo');
   await says('#size', /^Loads about \d MB$/);
+  await says('#what', 'The HR system booked Amir’s two days off');
   await says('#sent', 'No answer, so Amir sent it 4 times');
   await says('#booked', '1 booking');
   await says('.left >> nth=0', '10 of 12 days left. 2 are set aside');
@@ -191,6 +192,15 @@ async function walk(width, height) {
       { childList: true },
     );
   });
+  // From the press on nothing above the ticket may move it. Somebody reads it.
+  await page.locator('.ours').evaluate((half) => {
+    window.tops = new Set();
+    const watch = () => {
+      window.tops.add(half.offsetTop);
+      requestAnimationFrame(watch);
+    };
+    watch();
+  });
   const started = Date.now();
   await press(page);
   console.log(
@@ -200,6 +210,7 @@ async function walk(width, height) {
   assert.ok(await page.locator('#size').isHidden());
   const labels = await page.evaluate(() => window.labels);
   assert.ok(labels.some((label) => /^Loading, [1-9]\d?%$/.test(label)));
+  await says('#what', 'The demo is running.');
 
   // It starts as one ticket, both halves alike.
   await says('[data-ours=whole] #ours-note', 'Both sides agree.');
@@ -210,15 +221,6 @@ async function walk(width, height) {
     .evaluateAll((halves) => halves.map((half) => half.offsetHeight));
   if (width > 960) assert.equal(ours, theirs, 'the halves differ in height');
   assert.equal(await page.locator('.ticket .stamp:visible').count(), 0);
-  // Nothing above the ticket may push it down while somebody reads it.
-  await page.locator('.ours').evaluate((half) => {
-    window.tops = new Set();
-    const watch = () => {
-      window.tops.add(half.offsetTop);
-      requestAnimationFrame(watch);
-    };
-    watch();
-  });
 
   // It tears: booked over there, and no answer here.
   await says('[data-ours=held] #line', 'booked, then stopped answering');
@@ -513,7 +515,17 @@ async function careless() {
   const { page, seen, says, look } = await open(280, 653);
   // Missing in older browsers, and wherever the page is opened over http in the home network.
   await page.addInitScript(() => delete Crypto.prototype.randomUUID);
-  await start(page);
+  await page.goto(address);
+  const room = () =>
+    page.locator('#what').evaluate(async (line) => {
+      await document.fonts.ready;
+      return line.offsetHeight;
+    });
+  const reserved = await room();
+  await press(page);
+  // The words need a row less now, and the ticket stands right under them.
+  await says('#what', 'The demo is running.');
+  assert.equal(await room(), reserved, 'the line above the ticket shrinks');
   await page.getByText('Change what the HR system does').click();
   await page.getByRole('button', { name: 'Ask for other leave' }).click();
   const ask = page.getByRole('button', { name: 'Ask for leave' });
