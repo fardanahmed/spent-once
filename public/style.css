@@ -655,7 +655,7 @@ input[type='radio'] {
     font-size: min(2.75rem, 17vw);
   }
   .row {
-    column-gap: 0.5rem;
+    column-gap: 0.25rem;
     min-height: 2.6rem;
   }
   .who {
