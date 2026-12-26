@@ -1,0 +1,51 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spent-once
+spec:
+  replicas: 2
+  strategy:
+    # An update starts a new copy first, and only then stops an old one.
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: spent-once }
+  template:
+    metadata:
+      labels: { app: spent-once }
+    spec:
+      containers:
+        - name: app
+          image: spent-once
+          imagePullPolicy: IfNotPresent
+          # Not the image's own command: that one makes the tables too, and two copies would do it at once.
+          command: [node, --require, ./dist/telemetry.js, dist/main]
+          envFrom:
+            # DATABASE_URL and HR_URL.
+            - secretRef: { name: spent-once }
+          ports:
+            - containerPort: 3000
+          readinessProbe:
+            httpGet: { path: /health, port: 3000 }
+            periodSeconds: 2
+            timeoutSeconds: 2
+          # No livenessProbe on /health: a new copy doesn't bring a database back.
+          # No preStop: when it is told to stop, the service itself works on for six seconds (src/main.ts).
+          resources:
+            requests: { cpu: 100m, memory: 128Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+            seccompProfile: { type: RuntimeDefault }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spent-once
+spec:
+  selector: { app: spent-once }
+  ports:
+    - { port: 80, targetPort: 3000 }

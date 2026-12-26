@@ -29,7 +29,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max(leave_requests_people_waiting)",
+          "expr": "max(last_over_time(leave_requests_people_waiting[1m]))",
           "legendFormat": "People waiting",
           "instant": true
         },
@@ -39,7 +39,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "(time() - max(leave_requests_longest_wait_seconds > 0)) * 1000",
+          "expr": "(time() - max(last_over_time(leave_requests_longest_wait_seconds[1m]) > 0)) * 1000",
           "legendFormat": "The first since",
           "instant": true
         }
@@ -174,7 +174,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "max by (state) (leave_requests_open)",
+          "expr": "max by (state) (last_over_time(leave_requests_open[1m]))",
           "legendFormat": "{{state}}"
         }
       ],
